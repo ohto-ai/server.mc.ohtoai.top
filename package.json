@@ -1,0 +1,30 @@
+{
+  "name": "mc-server-status",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Minecraft 服务器状态页（Cloudflare Workers + D1 + Cron + ohtoai SSO）",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "wrangler dev --port 8788 --ip 127.0.0.1",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "smoke": "node scripts/smoke.mjs",
+    "e2e:sso": "node scripts/e2e-sso.mjs"
+  },
+  "dependencies": {
+    "hono": "^5.0.6"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3",
+    "wrangler": "~4.170.0"
+  }
+}

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Minecraft 服务器">
+  <defs>
+    <linearGradient id="sd-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b3325"/>
+      <stop offset="1" stop-color="#0c1711"/>
+    </linearGradient>
+    <linearGradient id="sd-top" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a4ef86"/>
+      <stop offset="1" stop-color="#4fbd4d"/>
+    </linearGradient>
+    <linearGradient id="sd-left" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#91603a"/>
+      <stop offset="1" stop-color="#5b3a22"/>
+    </linearGradient>
+    <linearGradient id="sd-right" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#744a2b"/>
+      <stop offset="1" stop-color="#472b18"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" fill="url(#sd-bg)"/>
+  <rect x="8" y="8" width="112" height="112" fill="none" stroke="#b6f5a1" stroke-opacity=".14" stroke-width="2"/>
+  <ellipse cx="64" cy="102" rx="40" ry="11" fill="#000" opacity=".35"/>
+  <polygon points="64,20 108,44 64,68 20,44" fill="url(#sd-top)"/>
+  <polygon points="64,20 108,44 64,68 20,44" fill="none" stroke="#d7ffc6" stroke-opacity=".45" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="20,44 64,68 64,104 20,80" fill="url(#sd-left)"/>
+  <polygon points="108,44 64,68 64,104 108,80" fill="url(#sd-right)"/>
+  <polygon points="20,44 64,68 64,81 51,74 43,81 31,74.5 20,56" fill="#57c252"/>
+  <polygon points="108,44 64,68 64,81 76,74.5 84,81 96,75 108,56" fill="#47a645"/>
+  <polygon points="55,61 64,66 64,76 55,71" fill="#3d973c" opacity=".6"/>
+  <polygon points="32,85 42,90 42,98 32,93" fill="#fff" opacity=".08"/>
+  <polygon points="90,92 100,87 100,95 90,100" fill="#fff" opacity=".07"/>
+  <polygon points="30,63 40,68.5 40,77 30,71.5" fill="#000" opacity=".13"/>
+  <polygon points="87,69 97,63.5 97,72 87,77.5" fill="#000" opacity=".11"/>
+  <rect x="48" y="31" width="8" height="4.5" fill="#e4ffd6" opacity=".55" transform="skewY(28)"/>
+  <rect x="68" y="26" width="8" height="4.5" fill="#e4ffd6" opacity=".35" transform="skewY(28)"/>
+</svg>

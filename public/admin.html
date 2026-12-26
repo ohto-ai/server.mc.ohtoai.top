@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#080d0a" id="theme-color" />
+    <title>管理后台 · MC 服务器状态</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/admin.css" />
+    <script src="/theme.js"></script>
+  </head>
+  <body class="page-admin">
+    <div class="site-backdrop" aria-hidden="true">
+      <span class="glow glow-a"></span>
+      <span class="glow glow-b"></span>
+      <span class="grid"></span>
+    </div>
+
+    <header class="masthead">
+      <div class="shell masthead-inner">
+        <a class="brand" href="/" aria-label="返回 MC 服务器状态页">
+          <img class="brand-logo" src="/favicon.svg" alt="" width="36" height="36" />
+          <span class="brand-copy">
+            <span class="brand-name">OhtoAi</span>
+            <span class="brand-sub">Admin Console</span>
+          </span>
+        </a>
+        <nav class="top-nav" aria-label="主导航">
+          <a class="nav-link" href="/">返回状态页</a>
+          <button class="icon-button theme-toggle" type="button" data-theme-toggle aria-label="切换主题">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
+            </svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41" />
+            </svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="shell admin-main">
+      <section class="admin-heading">
+        <div>
+          <p class="eyebrow">ADMIN CONSOLE</p>
+          <h1>服务器管理</h1>
+          <p class="lede">添加、编辑并检测要在公开状态页展示的 Minecraft Java 服务器。</p>
+        </div>
+        <div class="admin-user" id="admin-user" hidden>
+          <img class="admin-avatar" id="admin-avatar" alt="" width="34" height="34" referrerpolicy="no-referrer" hidden />
+          <span class="admin-avatar-fallback" id="admin-avatar-fallback" aria-hidden="true" hidden></span>
+          <span class="admin-user-copy">
+            <strong id="admin-name">管理员</strong>
+            <span id="admin-email"></span>
+          </span>
+          <button class="button button-ghost button-sm" id="logout-button" type="button">退出</button>
+        </div>
+      </section>
+
+      <div class="admin-loading" id="admin-loading" role="status">正在验证登录状态…</div>
+
+      <section class="auth-gate" id="auth-gate" aria-labelledby="gate-title" hidden>
+        <div class="auth-gate-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="10" width="16" height="11" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2.5" />
+          </svg>
+        </div>
+        <div class="gate-user" id="gate-user" hidden>
+          <img id="gate-avatar" alt="" width="24" height="24" referrerpolicy="no-referrer" hidden />
+          <span class="gate-avatar-fallback" id="gate-avatar-fallback" aria-hidden="true" hidden></span>
+          <span id="gate-email"></span>
+        </div>
+        <h2 id="gate-title">需要登录</h2>
+        <p id="gate-text">管理后台需要 ohtoai SSO 登录。</p>
+        <div class="auth-gate-actions">
+          <a class="button button-primary" id="gate-login" href="/api/admin/sso/login?return_to=%2Fadmin">使用 ohtoai SSO 登录</a>
+          <button class="button" id="gate-logout" type="button" hidden>退出登录</button>
+        </div>
+      </section>
+
+      <section id="admin-app" hidden>
+        <div class="admin-toolbar">
+          <div class="admin-summary" id="admin-summary" aria-live="polite"></div>
+          <div class="toolbar-actions">
+            <button class="button" id="refresh-all" type="button">
+              <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 11a8 8 0 1 0-2.34 5.66" />
+                <path d="M20 4v7h-7" />
+              </svg>
+              <span id="refresh-all-label">全部检测</span>
+            </button>
+            <button class="button button-primary" id="add-server" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              添加服务器
+            </button>
+          </div>
+        </div>
+
+        <div class="notice is-error" id="admin-notice" role="alert" hidden>
+          <span id="notice-text"></span>
+          <button class="button button-sm notice-actions" id="notice-retry" type="button">重试</button>
+        </div>
+
+        <div class="empty-state" id="admin-empty" hidden>
+          <div class="empty-state-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2.5 21 7.5v9L12 21.5 3 16.5v-9L12 2.5Z" />
+              <path d="M3 7.5 12 12.5l9-5M12 12.5v9" />
+            </svg>
+          </div>
+          <h3>还没有添加服务器</h3>
+          <p>点击右上角「添加服务器」，填写域名或 IP 后即可开始定时检测；也可以直接粘贴 <code>xcon.top</code> 试用。</p>
+          <button class="button button-primary" id="empty-add-button" type="button">添加第一台服务器</button>
+        </div>
+
+        <div class="admin-list" id="admin-list" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell footer-inner">
+        <p>© OhtoAi · MC Server Status Admin</p>
+        <p>修改保存在 Cloudflare D1，立即对所有访客生效</p>
+      </div>
+    </footer>
+
+    <dialog class="modal" id="server-dialog" aria-labelledby="dialog-title">
+      <form class="modal-form" id="server-form" novalidate>
+        <div class="modal-head">
+          <h2 id="dialog-title">添加服务器</h2>
+          <p>支持 Minecraft Java Edition。端口留空时自动查询 SRV 记录，未配置则使用默认端口 25565。</p>
+        </div>
+
+        <input type="hidden" id="server-id" />
+
+        <label class="form-field">
+          <span>名称 <em>可选 · 留空自动读取</em></span>
+          <input id="server-name" type="text" maxlength="60" autocomplete="off" placeholder="留空时使用 MOTD 第一行或地址" />
+        </label>
+
+        <div class="form-row">
+          <label class="form-field is-grow">
+            <span>服务器地址</span>
+            <input id="server-host" type="text" maxlength="253" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="xcon.top 或 play.example.com" required />
+          </label>
+          <label class="form-field is-port">
+            <span>端口 <em>可选</em></span>
+            <input id="server-port" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="自动" />
+          </label>
+        </div>
+        <p class="field-hint">只需填写域名或 IP，也可以直接粘贴 <code>主机:端口</code>；留空端口时会先查 <code>_minecraft._tcp</code> SRV 记录。</p>
+
+        <div class="preview-actions">
+          <button class="button button-sm" id="server-preview-button" type="button">读取服务器信息</button>
+          <span class="field-hint-inline">自动建议名称，并预览图标、版本、玩家与 MOTD。</span>
+        </div>
+        <div class="server-preview" id="server-preview" hidden></div>
+
+        <label class="form-field">
+          <span>备注 <em>可选</em></span>
+          <input id="server-note" type="text" maxlength="200" autocomplete="off" placeholder="例如：生存服 · 白名单" />
+        </label>
+
+        <div class="form-row">
+          <label class="form-field is-sort">
+            <span>排序 <em>越小越靠前</em></span>
+            <input id="server-sort" type="number" min="-9999" max="9999" step="1" value="0" />
+          </label>
+          <label class="checkbox-field">
+            <input id="server-visible" type="checkbox" checked />
+            <span>在公开状态页展示</span>
+          </label>
+        </div>
+
+        <p class="form-error" id="form-error" role="alert" hidden></p>
+
+        <div class="modal-actions">
+          <button class="button" id="server-cancel" type="button">取消</button>
+          <button class="button button-primary" id="server-submit" type="submit">保存并检测</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="modal modal-small" id="delete-dialog" aria-labelledby="delete-title">
+      <div class="modal-form">
+        <div class="modal-head">
+          <h2 id="delete-title">删除服务器</h2>
+          <p>删除后对应状态与历史记录也会一并移除，且无法恢复。</p>
+        </div>
+        <p class="delete-target" id="delete-target"></p>
+        <div class="modal-actions">
+          <button class="button" id="delete-cancel" type="button">取消</button>
+          <button class="button button-danger" id="delete-confirm" type="button">确认删除</button>
+        </div>
+      </div>
+    </dialog>
+
+    <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="false"></div>
+
+    <template id="admin-server-template">
+      <article class="admin-server">
+        <div class="admin-server-main">
+          <div class="admin-icon-wrap">
+            <img class="server-icon admin-icon" alt="" width="46" height="46" loading="lazy" decoding="async" />
+          </div>
+          <div class="admin-server-info">
+            <div class="admin-server-title">
+              <h3 class="admin-server-name"></h3>
+              <span class="visibility-badge"></span>
+              <span class="status-pill"><span class="dot"></span><span class="pill-text"></span></span>
+            </div>
+            <div class="admin-server-address">
+              <code class="admin-address-text"></code>
+              <button type="button" class="copy-mini" data-action="copy">复制</button>
+            </div>
+            <p class="admin-server-note" hidden></p>
+            <p class="admin-server-error" hidden></p>
+          </div>
+        </div>
+        <div class="admin-server-metrics">
+          <div class="admin-metric"><span>玩家</span><strong class="metric-players">—</strong></div>
+          <div class="admin-metric"><span>版本</span><strong class="metric-version">—</strong></div>
+          <div class="admin-metric"><span>延迟</span><strong class="metric-latency">—</strong></div>
+          <div class="admin-metric"><span>最近检测</span><strong class="metric-checked" data-checked-at="">—</strong></div>
+        </div>
+        <div class="admin-server-actions">
+          <button type="button" class="button button-sm" data-action="check">检测</button>
+          <button type="button" class="button button-sm" data-action="edit">编辑</button>
+          <button type="button" class="button button-sm" data-action="svg" title="复制 SVG 状态图链接">复制 SVG</button>
+          <button type="button" class="button button-sm button-danger-ghost" data-action="delete">删除</button>
+        </div>
+      </article>
+    </template>
+
+    <script type="module" src="/admin.js"></script>
+  </body>
+</html>

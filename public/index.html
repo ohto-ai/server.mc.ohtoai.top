@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#080d0a" id="theme-color" />
+    <meta
+      name="description"
+      content="OhtoAi 的 Minecraft 服务器状态页：实时查看服务器在线状态、玩家数量、版本、延迟与 MOTD。"
+    />
+    <title>MC 服务器状态 · OhtoAi</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/home.css" />
+    <script src="/theme.js"></script>
+  </head>
+  <body class="page-home">
+    <div class="site-backdrop" aria-hidden="true">
+      <span class="glow glow-a"></span>
+      <span class="glow glow-b"></span>
+      <span class="grid"></span>
+    </div>
+
+    <header class="masthead">
+      <div class="shell masthead-inner">
+        <a class="brand" href="/" aria-label="OhtoAi MC 服务器状态首页">
+          <img class="brand-logo" src="/favicon.svg" alt="" width="36" height="36" />
+          <span class="brand-copy">
+            <span class="brand-name">OhtoAi</span>
+            <span class="brand-sub">MC Server Status</span>
+          </span>
+        </a>
+        <nav class="top-nav" aria-label="主导航">
+          <a class="nav-link" href="#servers">服务器</a>
+          <a class="nav-link" href="/admin">管理后台</a>
+          <button class="icon-button theme-toggle" type="button" data-theme-toggle aria-label="切换主题">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
+            </svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41" />
+            </svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <div class="shell">
+        <section class="hero" aria-labelledby="hero-title">
+          <div class="hero-copy">
+            <p class="eyebrow"><span class="pulse-square" aria-hidden="true"></span>LIVE STATUS · 每 5 分钟自动检测</p>
+            <h1 id="hero-title">我的世界<br /><span class="grad-text">服务器状态</span></h1>
+            <p class="lede">
+              实时查看 Minecraft 服务器是否在线、当前玩家、版本与延迟。数据由 Cloudflare 边缘节点定时检测，打开页面即可看到最新状态。
+            </p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="#servers">
+                查看服务器
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </a>
+              <button class="button" id="refresh-button" type="button">
+                <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 11a8 8 0 1 0-2.34 5.66" />
+                  <path d="M20 4v7h-7" />
+                </svg>
+                <span id="refresh-label">刷新状态</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="hero-art" aria-hidden="true">
+            <div class="hero-orb"></div>
+            <svg class="hero-blocks" viewBox="0 0 440 360" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="grass-top" x1="150" y1="96" x2="280" y2="220" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#a8f08d" />
+                  <stop offset="0.55" stop-color="#69d162" />
+                  <stop offset="1" stop-color="#44ab47" />
+                </linearGradient>
+                <linearGradient id="grass-left" x1="94" y1="158" x2="210" y2="336" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#94623b" />
+                  <stop offset="0.55" stop-color="#7a4e2f" />
+                  <stop offset="1" stop-color="#58361f" />
+                </linearGradient>
+                <linearGradient id="grass-right" x1="326" y1="158" x2="210" y2="336" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#7c5232" />
+                  <stop offset="0.55" stop-color="#633f25" />
+                  <stop offset="1" stop-color="#452a18" />
+                </linearGradient>
+                <linearGradient id="fringe-left" x1="94" y1="158" x2="210" y2="252" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#6dd467" />
+                  <stop offset="1" stop-color="#3f9d43" />
+                </linearGradient>
+                <linearGradient id="fringe-right" x1="326" y1="158" x2="210" y2="252" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#5cc45a" />
+                  <stop offset="1" stop-color="#328a3b" />
+                </linearGradient>
+                <linearGradient id="diamond-top" x1="36" y1="46" x2="132" y2="98" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#8eece4" />
+                  <stop offset="1" stop-color="#3ca6aa" />
+                </linearGradient>
+                <linearGradient id="diamond-left" x1="36" y1="72" x2="84" y2="152" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#3f8d95" />
+                  <stop offset="1" stop-color="#21545e" />
+                </linearGradient>
+                <linearGradient id="diamond-right" x1="132" y1="72" x2="84" y2="152" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#337981" />
+                  <stop offset="1" stop-color="#1a4650" />
+                </linearGradient>
+                <linearGradient id="gold-top" x1="316" y1="78" x2="400" y2="124" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#ffe38c" />
+                  <stop offset="1" stop-color="#e8a837" />
+                </linearGradient>
+                <linearGradient id="gold-left" x1="316" y1="101" x2="358" y2="176" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#d19634" />
+                  <stop offset="1" stop-color="#98601c" />
+                </linearGradient>
+                <linearGradient id="gold-right" x1="400" y1="101" x2="358" y2="176" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#b47a26" />
+                  <stop offset="1" stop-color="#7c4b14" />
+                </linearGradient>
+              </defs>
+
+              <ellipse cx="224" cy="314" rx="158" ry="32" fill="#000" opacity="0.3" />
+              <ellipse cx="224" cy="310" rx="120" ry="22" fill="url(#grass-left)" opacity="0.18" />
+
+              <!-- floating pixel particles -->
+              <rect class="float-a" x="46" y="30" width="9" height="9" fill="#8df09a" opacity="0.8" />
+              <rect class="float-b" x="388" y="40" width="10" height="10" fill="#f2c65c" opacity="0.75" />
+              <rect class="float-c" x="26" y="186" width="7" height="7" fill="#70c8ff" opacity="0.7" />
+              <rect class="float-a" x="408" y="228" width="8" height="8" fill="#8df09a" opacity="0.5" />
+              <rect class="float-b" x="150" y="20" width="5" height="5" fill="#e8f0ea" opacity="0.3" />
+              <rect class="float-c" x="264" y="48" width="6" height="6" fill="#e8f0ea" opacity="0.25" />
+
+              <!-- diamond ore block (back left) -->
+              <g class="float-b">
+                <polygon points="84,46 132,72 84,98 36,72" fill="url(#diamond-top)" />
+                <polygon points="36,72 84,98 84,152 36,126" fill="url(#diamond-left)" />
+                <polygon points="132,72 84,98 84,152 132,126" fill="url(#diamond-right)" />
+                <polygon points="84,46 132,72 84,98 36,72" fill="none" stroke="#cfefec" stroke-opacity="0.4" stroke-width="1.5" stroke-linejoin="round" />
+                <polygon points="55,88 62,84 72,89 65,93" fill="#c9fff9" opacity="0.85" />
+                <polygon points="100,91 108,87 116,91 108,96" fill="#9af3ee" opacity="0.7" />
+                <polygon points="68,118 75,114 83,118 76,122" fill="#b6fbf6" opacity="0.65" />
+              </g>
+
+              <!-- gold block (back right) -->
+              <g class="float-c">
+                <polygon points="358,78 400,101 358,124 316,101" fill="url(#gold-top)" />
+                <polygon points="316,101 358,124 358,176 316,153" fill="url(#gold-left)" />
+                <polygon points="400,101 358,124 358,176 400,153" fill="url(#gold-right)" />
+                <polygon points="358,78 400,101 358,124 316,101" fill="none" stroke="#fff3c4" stroke-opacity="0.45" stroke-width="1.5" stroke-linejoin="round" />
+                <polygon points="330,117 338,113 345,117 337,121" fill="#fff1bf" opacity="0.7" />
+                <polygon points="378,143 386,139 392,142 384,147" fill="#ffe6a1" opacity="0.55" />
+              </g>
+
+              <!-- main grass block -->
+              <polygon points="94,158 210,220 210,336 94,274" fill="url(#grass-left)" />
+              <polygon points="326,158 210,220 210,336 326,274" fill="url(#grass-right)" />
+
+              <!-- dirt pixel patches: left face -->
+              <polygon points="108,229 126,236 126,253 108,247" fill="#fff" opacity="0.07" />
+              <polygon points="158,241 181,253 181,268 158,256" fill="#000" opacity="0.12" />
+              <polygon points="133,268 143,273 143,282 133,277" fill="#000" opacity="0.1" />
+              <polygon points="182,290 198,298 198,313 182,305" fill="#fff" opacity="0.06" />
+              <!-- dirt pixel patches: right face -->
+              <polygon points="262,239 243,249 243,263 262,252" fill="#fff" opacity="0.06" />
+              <polygon points="309,237 289,247 289,266 309,255" fill="#000" opacity="0.12" />
+              <polygon points="271,271 285,264 285,277 271,284" fill="#000" opacity="0.1" />
+              <polygon points="225,290 240,282 240,297 225,305" fill="#fff" opacity="0.05" />
+
+              <!-- grass fringe -->
+              <polygon points="94,158 210,220 210,249 198,241 186,251 172,241 160,251 146,241 132,247 118,236 106,226" fill="url(#fringe-left)" />
+              <polygon points="210,220 326,158 326,222 314,232 302,238 288,231 274,243 260,235 246,245 232,237 220,245 210,243" fill="url(#fringe-right)" />
+
+              <!-- top face -->
+              <polygon points="210,96 326,158 210,220 94,158" fill="url(#grass-top)" />
+              <polygon points="210,96 326,158 210,220 94,158" fill="none" stroke="#dcffcd" stroke-opacity="0.45" stroke-width="1.6" stroke-linejoin="round" />
+              <polygon points="190,149 207,140 225,149.5 208,158.5" fill="#e5ffd6" opacity="0.28" />
+              <polygon points="248,155 262,162.5 248,170 234,162.5" fill="#2f8c3a" opacity="0.25" />
+              <polygon points="139,153 151,159.5 142,164.5 130,158" fill="#2f8c3a" opacity="0.2" />
+              <polygon points="214,180 228,173 240,179.5 226,186.5" fill="#d7ffc5" opacity="0.18" />
+
+              <!-- base edge highlight -->
+              <polygon points="94,274 210,336 210,338 94,276" fill="#000" opacity="0.25" />
+              <polygon points="326,274 210,336 210,338 326,276" fill="#000" opacity="0.35" />
+            </svg>
+
+            <div class="float-chip float-chip-a">
+              <span class="status-pill is-online"><span class="dot"></span>在线</span>
+              <span>实时状态</span>
+            </div>
+            <div class="float-chip float-chip-b">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z" />
+              </svg>
+              <span>SRV · TCP · Ping</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="summary-grid" aria-label="状态概览">
+          <article class="summary-card">
+            <div class="summary-label">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="7" />
+                <rect x="3" y="13" width="18" height="7" />
+                <path d="M7 7.5h.01M7 16.5h.01" />
+              </svg>
+              在线服务器
+            </div>
+            <div class="summary-value"><span id="summary-online">—</span><small id="summary-online-total"></small></div>
+            <div class="summary-sub" id="summary-online-sub">正在读取状态</div>
+          </article>
+          <article class="summary-card">
+            <div class="summary-label">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+              当前玩家
+            </div>
+            <div class="summary-value"><span id="summary-players">—</span></div>
+            <div class="summary-sub" id="summary-players-sub">在线服务器合计</div>
+          </article>
+          <article class="summary-card">
+            <div class="summary-label">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z" />
+              </svg>
+              平均延迟
+            </div>
+            <div class="summary-value"><span id="summary-latency">—</span><small id="summary-latency-unit"></small></div>
+            <div class="summary-sub" id="summary-latency-sub">直连检测的平均往返耗时</div>
+          </article>
+          <article class="summary-card">
+            <div class="summary-label">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+              最近检测
+            </div>
+            <div class="summary-value is-text"><span id="summary-checked" data-checked-at="">—</span></div>
+            <div class="summary-sub" id="summary-checked-sub">等待首次检测</div>
+          </article>
+        </section>
+
+        <section class="servers-section" id="servers" aria-labelledby="servers-title">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">SERVERS</p>
+              <h2 id="servers-title">我的服务器</h2>
+            </div>
+            <p class="section-meta" id="last-updated" aria-live="polite">正在读取状态…</p>
+          </div>
+
+          <div class="server-grid" id="server-grid" aria-live="polite"></div>
+
+          <div class="empty-state" id="empty-state" hidden>
+            <div class="empty-state-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2.5 21 7.5v9L12 21.5 3 16.5v-9L12 2.5Z" />
+                <path d="M3 7.5 12 12.5l9-5M12 12.5v9" />
+              </svg>
+            </div>
+            <h3>还没有公开的服务器</h3>
+            <p>管理员可以在后台添加 Minecraft 服务器并选择公开展示，保存后这里会自动出现。</p>
+            <a class="button button-primary" href="/admin">前往管理后台</a>
+          </div>
+
+          <div class="error-state" id="error-state" role="alert" hidden>
+            <div class="error-state-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v6M12 16.5v.01" />
+              </svg>
+            </div>
+            <h3>状态读取失败</h3>
+            <p id="error-message">无法连接到状态接口，请稍后重试。</p>
+            <button class="button" id="retry-button" type="button">重新加载</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell footer-inner">
+        <p>© OhtoAi · MC Server Status</p>
+        <p>数据每 5 分钟自动更新 · <code>server.mc.ohtoai.top</code></p>
+      </div>
+    </footer>
+
+    <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="false"></div>
+
+    <template id="server-card-template">
+      <article class="server-card">
+        <header class="server-head">
+          <div class="server-icon-wrap">
+            <img class="server-icon" alt="" width="56" height="56" loading="lazy" decoding="async" />
+          </div>
+          <div class="server-title">
+            <div class="server-title-row">
+              <h3 class="server-name"></h3>
+              <span class="status-pill"><span class="dot"></span><span class="pill-text"></span></span>
+            </div>
+            <button type="button" class="address-copy" title="复制服务器地址">
+              <span class="address-text"></span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="11" height="11" />
+                <path d="M5 15V5a2 2 0 0 1 2-2h10" />
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="motd-box"><div class="motd"></div></div>
+        <p class="server-note" hidden></p>
+
+        <dl class="server-stats">
+          <div class="stat">
+            <dt>玩家</dt>
+            <dd class="players-value">—</dd>
+            <div class="player-bar" aria-hidden="true"><span></span></div>
+          </div>
+          <div class="stat">
+            <dt>版本</dt>
+            <dd class="version-value">—</dd>
+          </div>
+          <div class="stat">
+            <dt>延迟</dt>
+            <dd class="latency-value">—</dd>
+          </div>
+        </dl>
+
+        <div class="sample-row" hidden>
+          <span class="sample-label">在线玩家</span>
+          <div class="sample-list"></div>
+        </div>
+
+        <div class="offline-detail" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v6M12 16.5v.01" />
+          </svg>
+          <span class="offline-text"></span>
+        </div>
+
+        <div class="server-foot">
+          <div class="history-wrap">
+            <div class="history-head"><span>近期状态</span><span class="uptime-value">—</span></div>
+            <div class="history-bars" role="img"></div>
+            <p class="history-empty" hidden>暂无历史记录</p>
+          </div>
+          <div class="server-meta">
+            <span class="checked-at" data-checked-at=""></span>
+            <span class="server-meta-actions">
+              <span class="source-badge" hidden></span>
+              <button type="button" class="svg-copy" title="复制 SVG 状态图链接" aria-label="复制 SVG 状态图链接">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" />
+                  <circle cx="8.5" cy="8.5" r="1.5" />
+                  <path d="m21 15-5-5L5 21" />
+                </svg>
+                <span>SVG</span>
+              </button>
+            </span>
+          </div>
+        </div>
+      </article>
+    </template>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

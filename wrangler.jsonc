@@ -1,0 +1,71 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "mc-server-status",
+	"main": "worker/index.ts",
+	"compatibility_date": "2025-11-01",
+	// 统一走自定义域名，不开放 workers.dev / Preview URL。
+	"workers_dev": false,
+	"preview_urls": false,
+	"observability": {
+		"enabled": true
+	},
+	// 静态页面由 Workers Static Assets 直接返回；API 与 /admin 进入 Worker。
+	"assets": {
+		"directory": "./public",
+		"binding": "ASSETS",
+		"html_handling": "auto-trailing-slash",
+		"not_found_handling": "none",
+		"run_worker_first": [
+			"/api/*",
+			"/admin",
+			"/admin/"
+		]
+	},
+	// 首次部署会在 mc.ohtoai.top 区域下自动绑定 server.mc.ohtoai.top。
+	"routes": [
+		{
+			"pattern": "server.mc.ohtoai.top",
+			"custom_domain": true
+		}
+	],
+	// 每 5 分钟检测一次所有已配置的服务器。
+	"triggers": {
+		"crons": [
+			"*/5 * * * *"
+		]
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			// 与其他 mc.* 应用共用的通用 D1。已有共享库时直接填它的 database_id；
+			// 还没有共享库时执行 `npx wrangler d1 create mc-apps-db`，把返回的 id 填到下面。
+			"database_name": "mc-apps-db",
+			"database_id": "89a88032-7e62-4ae3-aa12-b66d72a3752b",
+			"migrations_dir": "migrations",
+			// 共用 D1 时每个应用必须使用独立的迁移记录表；本应用的表都有 mc_status_ 前缀。
+			"migrations_table": "mc_status_migrations"
+		}
+	],
+	// /token 与 /internal/validate 走平台内部 Service Binding，不经过公网。
+	"services": [
+		{
+			"binding": "SSO_AUTH",
+			"service": "sso-auth"
+		}
+	],
+	"vars": {
+		"SSO_ISSUER": "https://sso.ohtoai.top",
+		"SSO_CLIENT_ID": "server",
+		"SSO_REDIRECT_URI": "https://server.mc.ohtoai.top/api/admin/sso/callback",
+		// auto：优先原始 TCP 直连，失败时回退 mcsrvstat.us；也可设为 socket / api。
+		"PING_MODE": "auto",
+		"PING_TIMEOUT_MS": "4500",
+		// 数据超过 15 分钟才由访问自动补测（与 dash.ohtoai.top 一致）；正常由 Cron 每 5 分钟更新。
+		"STATUS_STALE_SECONDS": "900"
+	}
+	// 机密不要写在这里，请使用 `npx wrangler secret put`：
+	//   SSO_CLIENT_SECRET   在 sso.ohtoai.top 注册 server 客户端时返回的 secret
+	//   SSO_INTERNAL_SECRET 与 sso-auth 的 INTERNAL_SECRET 相同
+	//   SSO_STATE_SECRET    至少 16 字符的随机值，用于签名 OAuth state Cookie
+	//   SESSION_SECRET      至少 16 字符的随机值，用于签名本站管理会话 Cookie
+}
