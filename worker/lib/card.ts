@@ -8,7 +8,7 @@
 import type { MotdSegment } from "./motd.ts";
 import type { PlayerSample } from "./protocol.ts";
 
-export const CARD_RENDER_VERSION = "1";
+export const CARD_RENDER_VERSION = "2";
 
 export type CardTheme = "dark" | "light";
 export type CardLayout = "card" | "compact";
@@ -44,10 +44,13 @@ export interface CardData {
 export interface CardOptions {
   theme: CardTheme;
   layout: CardLayout;
+  /** 是否显示心跳条（chart 开启时由 chart 取代）。 */
   showHistory: boolean;
   showIcon: boolean;
-  /** true 时把「近期状态」心跳条换成在线人数折线图（仅 card 布局）。 */
+  /** true 时改为显示在线人数折线图，card / compact 布局都支持。 */
   chart?: boolean;
+  /** 图表时间范围文案，例如「最近 4 小时」。 */
+  rangeText?: string;
 }
 
 export interface Palette {
@@ -423,14 +426,16 @@ function renderHistoryChart(
   width: number,
   height: number,
   p: Palette,
+  rangeText?: string,
 ): string {
   const samples = data.history.slice(-HISTORY_BARS);
   const uptime =
     data.uptime === null
       ? "—"
       : `${Math.max(0, Math.min(100, Math.round(data.uptime * 100)))}%`;
+  const label = rangeText ? `在线人数 · ${rangeText}` : "在线人数";
   const header =
-    `<text x="${x}" y="${y - 10}" font-size="11" fill="${p.faint}">在线人数</text>` +
+    `<text x="${x}" y="${y - 10}" font-size="11" fill="${p.faint}">${escapeXml(label)}</text>` +
     `<text x="${x + width}" y="${y - 10}" text-anchor="end" font-family="${FONT_MONO}" font-size="11" fill="${p.muted}">在线率 ${uptime}</text>`;
 
   const known = samples.filter((sample) => typeof sample.players === "number");
@@ -573,11 +578,11 @@ function renderCardLayout(data: CardData, options: CardOptions, p: Palette): str
       : ""
   }
   ${
-    showHistory
-      ? options.chart
-        ? renderHistoryChart(data, 28, 322, 664, 44, p)
-        : renderHistory(data, 28, 332, 664, p)
-      : ""
+    options.chart
+      ? renderHistoryChart(data, 28, 322, 664, 44, p, options.rangeText)
+      : showHistory
+        ? renderHistory(data, 28, 332, 664, p)
+        : ""
   }
 
   <line x1="28" y1="370" x2="692" y2="370" stroke="${p.border}" stroke-opacity="${p.borderSoftOpacity}"/>
@@ -588,7 +593,9 @@ function renderCardLayout(data: CardData, options: CardOptions, p: Palette): str
 
 function renderCompactLayout(data: CardData, options: CardOptions, p: Palette): string {
   const width = 640;
-  const height = 180;
+  const hasChart = Boolean(options.chart);
+  const height = hasChart ? 252 : 180;
+  const footerY = hasChart ? 238 : 168;
   const onlineColor = data.online ? p.accentStrong : p.danger;
   const title = truncateUnits(data.title || data.address, 36);
   const address = truncateUnits(data.address, 70);
@@ -609,8 +616,8 @@ function renderCompactLayout(data: CardData, options: CardOptions, p: Palette): 
     <clipPath id="clip-players"><rect x="104" y="124" width="120" height="22"/></clipPath>
     <clipPath id="clip-version"><rect x="244" y="124" width="270" height="22"/></clipPath>
     <clipPath id="clip-latency"><rect x="532" y="124" width="84" height="22"/></clipPath>
-    <clipPath id="clip-footer-left"><rect x="24" y="154" width="240" height="18"/></clipPath>
-    <clipPath id="clip-footer-right"><rect x="300" y="154" width="316" height="18"/></clipPath>
+    <clipPath id="clip-footer-left"><rect x="24" y="${footerY - 14}" width="240" height="18"/></clipPath>
+    <clipPath id="clip-footer-right"><rect x="300" y="${footerY - 14}" width="316" height="18"/></clipPath>
   </defs>`;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeXml(`${data.title || data.address} 服务器状态`)}">
@@ -634,8 +641,15 @@ function renderCompactLayout(data: CardData, options: CardOptions, p: Palette): 
   <text x="244" y="140" font-family="${FONT_MONO}" font-size="14" font-weight="700" fill="${p.text}" clip-path="url(#clip-version)">${escapeXml(truncateUnits(versionText(data), 34))}</text>
   <text x="532" y="140" font-family="${FONT_MONO}" font-size="14" font-weight="700" fill="${p.text}" clip-path="url(#clip-latency)">${escapeXml(latencyText(data))}</text>
 
-  <text x="24" y="168" font-family="${FONT_SANS}" font-size="10.5" fill="${p.faint}" clip-path="url(#clip-footer-left)">${escapeXml(checkedLabel)}</text>
-  <text x="616" y="168" text-anchor="end" font-family="${FONT_SANS}" font-size="10.5" fill="${p.faint}" clip-path="url(#clip-footer-right)">${escapeXml(rightFooter)}</text>
+  ${
+    hasChart
+      ? `<line x1="24" y1="152" x2="616" y2="152" stroke="${p.border}" stroke-opacity="${p.borderSoftOpacity}"/>
+  ${renderHistoryChart(data, 24, 176, 592, 50, p, options.rangeText)}`
+      : ""
+  }
+
+  <text x="24" y="${footerY}" font-family="${FONT_SANS}" font-size="10.5" fill="${p.faint}" clip-path="url(#clip-footer-left)">${escapeXml(checkedLabel)}</text>
+  <text x="616" y="${footerY}" text-anchor="end" font-family="${FONT_SANS}" font-size="10.5" fill="${p.faint}" clip-path="url(#clip-footer-right)">${escapeXml(rightFooter)}</text>
 </svg>`;
 }
 

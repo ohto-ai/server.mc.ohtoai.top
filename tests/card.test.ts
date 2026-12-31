@@ -53,7 +53,7 @@ const CARD_DARK: CardOptions = {
 test("card 布局输出 720×420 SVG，包含主页卡片元素", () => {
   const svg = renderCardSvg(makeData(), CARD_DARK);
   assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="720" height="420"/);
-  assert.equal(CARD_RENDER_VERSION, "1");
+  assert.match(CARD_RENDER_VERSION, /^[1-9]\d*$/);
   assert.ok(svg.includes("Xcon 服务器"));
   assert.ok(svg.includes("xcon.top"));
   assert.ok(svg.includes("Velocity 1.7.2-26.3"));
@@ -118,8 +118,8 @@ test("离线状态显示离线徽标、错误原因与占位数据", () => {
 });
 
 test("chart=1 时用在线人数折线图替换心跳条", () => {
-  const svg = renderCardSvg(makeData(), { ...CARD_DARK, chart: true });
-  assert.ok(svg.includes("在线人数"));
+  const svg = renderCardSvg(makeData(), { ...CARD_DARK, chart: true, rangeText: "最近 1 小时" });
+  assert.ok(svg.includes("在线人数 · 最近 1 小时"));
   assert.ok(svg.includes("在线率 67%"));
   assert.ok(svg.includes('stroke="#63d471"'), "折线使用强调色");
   assert.ok(svg.includes('fill-opacity="0.14"'), "折线下方有面积填充");
@@ -130,6 +130,34 @@ test("chart=1 时用在线人数折线图替换心跳条", () => {
   const bars = renderCardSvg(makeData(), { ...CARD_DARK, chart: false });
   assert.ok(bars.includes("近期状态"));
   assert.ok(bars.includes("height=\"22\""));
+});
+
+test("chart 与 history 参数互不影响", () => {
+  // history=0（showHistory=false）但 chart=1 仍应画折线图
+  const svg = renderCardSvg(makeData(), {
+    ...CARD_DARK,
+    showHistory: false,
+    chart: true,
+  });
+  assert.ok(svg.includes("在线人数"));
+  assert.ok(!svg.includes("近期状态"));
+
+  // chart=0 且 history=0 时不画历史区域
+  const none = renderCardSvg(makeData(), { ...CARD_DARK, showHistory: false, chart: false });
+  assert.ok(!none.includes("在线人数"));
+  assert.ok(!none.includes("近期状态"));
+});
+
+test("compact 布局也能叠加人数折线图", () => {
+  const svg = renderCardSvg(makeData(), { ...CARD_DARK, layout: "compact", chart: true, rangeText: "最近 4 小时" });
+  assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="640" height="252"/);
+  assert.ok(svg.includes("在线人数 · 最近 4 小时"));
+  assert.ok(svg.includes('stroke="#63d471"'));
+  assert.ok(svg.includes("在线率 67%"));
+
+  const plain = renderCardSvg(makeData(), { ...CARD_DARK, layout: "compact", chart: false });
+  assert.match(plain, /width="640" height="180"/);
+  assert.ok(!plain.includes("在线人数"));
 });
 
 test("chart=1 但没有人数数据时显示占位文字", () => {

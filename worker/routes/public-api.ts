@@ -25,6 +25,7 @@ import { CHART_RENDER_VERSION, renderChartSvg } from "../lib/chart.ts";
 import { sha256Hex } from "../lib/crypto.ts";
 import {
   HISTORY_RANGE_KEYS,
+  HISTORY_RANGE_LABELS,
   buildHistoryWindow,
   parseHistoryRange,
   type HistoryRangeKey,
@@ -508,6 +509,7 @@ async function cardEtag(
     showHistory: boolean;
     showIcon: boolean;
     chart: boolean;
+    range: string;
   },
 ): Promise<string> {
   const fingerprint = [
@@ -518,6 +520,7 @@ async function cardEtag(
     options.showHistory ? "h1" : "h0",
     options.showIcon ? "i1" : "i0",
     options.chart ? "c1" : "c0",
+    options.range,
     options.title,
     snapshot.host,
     snapshot.port ?? "auto",
@@ -584,11 +587,15 @@ function buildStatusJson(
   return body;
 }
 
-function buildCardData(snapshot: ApiSnapshot, title: string, showHistory: boolean): CardData {
-  const samples = showHistory && snapshot.history ? snapshot.history.samples : [];
-  const recent = samples.slice(-HISTORY_BARS);
-  let online = 0;
-  for (const sample of recent) if (sample.ok) online += 1;
+function buildCardData(
+  snapshot: ApiSnapshot,
+  title: string,
+  range: HistoryRangeKey,
+): CardData {
+  const samples = snapshot.history ? snapshot.history.samples : [];
+  // range 同时作用于心跳条和人数折线图；默认 4h 与 48 条心跳（约 4 小时）一致。
+  const window = buildHistoryWindow(samples, range);
+  const recent = window.points.slice(-HISTORY_BARS);
   return {
     online: snapshot.online,
     title,
@@ -605,13 +612,13 @@ function buildCardData(snapshot: ApiSnapshot, title: string, showHistory: boolea
     favicon: snapshot.favicon,
     error: snapshot.error,
     tracked: snapshot.tracked,
-    history: recent.map((sample) => ({
-      t: sample.t,
-      ok: sample.ok,
-      ms: sample.ms,
-      players: sample.players,
+    history: recent.map((point) => ({
+      t: point.t,
+      ok: point.online,
+      ms: point.latencyMs,
+      players: point.players,
     })),
-    uptime: recent.length > 0 ? online / recent.length : null,
+    uptime: window.summary.uptime,
   };
 }
 
@@ -682,16 +689,26 @@ routes.on(["GET", "HEAD"], "/card/java/:address", wrap(async (c) => {
   const historyParam = parseNullableBooleanParam(c.req.query("history"), "history");
   const icon = parseBooleanParam(c.req.query("icon"), true, "icon");
   const chartParam = parseBooleanParam(c.req.query("chart"), false, "chart");
+  const rawRange = c.req.query("range");
+  const rangeParam = parseHistoryRange(rawRange);
+  if (rangeParam === null) {
+    throw new ApiError(
+      400,
+      `range 只能是 ${HISTORY_RANGE_KEYS.join(" / ")}`,
+      "INVALID_PARAMETER",
+    );
+  }
+  // 未显式指定时，卡片默认展示最近 4 小时（与 48 条心跳一致）。
+  const range: HistoryRangeKey =
+    rawRange === undefined || rawRange.trim() === "" ? "4h" : rangeParam;
 
   const { snapshot, cached } = await resolveSnapshot(c, input, selection);
   const title = titleParam || snapshot.defaultTitle || snapshot.address;
-  const showHistory =
-    layout === "card" &&
-    (historyParam === null
-      ? Boolean(snapshot.history && snapshot.history.samples.length > 0)
-      : historyParam && Boolean(snapshot.history && snapshot.history.samples.length > 0));
+  const hasSamples = Boolean(snapshot.history && snapshot.history.samples.length > 0);
+  // history 只控制心跳条；chart 独立生效（card / compact 都支持）。
+  const showHistory = layout === "card" && hasSamples && (historyParam === null || historyParam);
   const showIcon = icon;
-  const chart = chartParam && layout === "card" && showHistory;
+  const chart = chartParam && hasSamples;
 
   const etag = await cardEtag(snapshot, {
     theme,
@@ -700,11 +717,12 @@ routes.on(["GET", "HEAD"], "/card/java/:address", wrap(async (c) => {
     showHistory,
     showIcon,
     chart,
+    range,
   });
 
   const origin = new URL(c.req.url).origin;
   const titleHash = (await sha256Hex(title)).slice(0, 12);
-  const imageKey = `${origin}/__cache/v1/card/v${CARD_RENDER_VERSION}/${format}/${layout}/${theme}/h${showHistory ? 1 : 0}/i${showIcon ? 1 : 0}/c${chart ? 1 : 0}/t${titleHash}/${encodeURIComponent(snapshot.host)}/${snapshot.port ?? "auto"}/${snapshot.checkedAt}`;
+  const imageKey = `${origin}/__cache/v1/card/v${CARD_RENDER_VERSION}/${format}/${layout}/${theme}/h${showHistory ? 1 : 0}/i${showIcon ? 1 : 0}/c${chart ? 1 : 0}/r${range}/t${titleHash}/${encodeURIComponent(snapshot.host)}/${snapshot.port ?? "auto"}/${snapshot.checkedAt}`;
 
   const cachedImage = await cacheGet(imageKey);
   if (cachedImage) {
@@ -737,8 +755,15 @@ routes.on(["GET", "HEAD"], "/card/java/:address", wrap(async (c) => {
     return new Response(null, { status: 200, headers });
   }
 
-  const cardData = buildCardData(snapshot, title, showHistory);
-  const svg = renderCardSvg(cardData, { theme, layout, showHistory, showIcon, chart });
+  const cardData = buildCardData(snapshot, title, range);
+  const svg = renderCardSvg(cardData, {
+    theme,
+    layout,
+    showHistory,
+    showIcon,
+    chart,
+    rangeText: HISTORY_RANGE_LABELS[range],
+  });
   const response = new Response(svg, { status: 200, headers });
   await cachePut(imageKey, response.clone());
   return response;

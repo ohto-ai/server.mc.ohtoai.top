@@ -12,7 +12,12 @@ import {
   truncateUnits,
   type CardTheme,
 } from "./card.ts";
-import type { HistoryPoint, HistoryRangeKey, HistorySummary } from "./history.ts";
+import {
+  HISTORY_RANGE_LABELS,
+  type HistoryPoint,
+  type HistoryRangeKey,
+  type HistorySummary,
+} from "./history.ts";
 
 // 渲染逻辑变更时必须 +1：同时失效 Cache API 图片缓存与 ETag。
 export const CHART_RENDER_VERSION = "3";
@@ -38,13 +43,6 @@ const PAD_L = 46;
 const PAD_R = 28;
 const PLOT_TOP = 118;
 const PLOT_BOTTOM = 268;
-
-const RANGE_LABELS: Record<HistoryRangeKey, string> = {
-  "1h": "最近 1 小时",
-  "2h": "最近 2 小时",
-  "4h": "最近 4 小时",
-  "24h": "最近 24 小时",
-};
 
 const CLOCK_FORMAT = new Intl.DateTimeFormat("zh-CN", {
   timeZone: "Asia/Shanghai",
@@ -116,7 +114,7 @@ export function renderChartSvg(data: ChartSvgData, options: ChartSvgOptions): st
     PLOT_TOP + plotH - (Math.min(players, yMax) / yMax) * plotH;
 
   const title = truncateUnits(data.title || data.address, 46);
-  const subtitle = truncateUnits(`${data.address} · ${RANGE_LABELS[data.range]}`, 90);
+  const subtitle = truncateUnits(`${data.address} · ${HISTORY_RANGE_LABELS[data.range]}`, 90);
 
   const grid: string[] = [];
   for (const [ratio, value] of [
@@ -209,8 +207,8 @@ export function renderChartSvg(data: ChartSvgData, options: ChartSvgOptions): st
       ? `<text x="${PAD_L + plotW / 2}" y="${PLOT_TOP + plotH / 2}" text-anchor="middle" font-family="${FONT_SANS}" font-size="14" fill="${p.muted}">暂无在线人数数据，每 5 分钟记录一次</text>`
       : "";
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="${escapeXml(`${data.title || data.address} 在线人数（${RANGE_LABELS[data.range]}）`)}">
-  <title>${escapeXml(`${data.title || data.address} · 在线人数 · ${RANGE_LABELS[data.range]}`)}</title>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="${escapeXml(`${data.title || data.address} 在线人数（${HISTORY_RANGE_LABELS[data.range]}）`)}">
+  <title>${escapeXml(`${data.title || data.address} · 在线人数 · ${HISTORY_RANGE_LABELS[data.range]}`)}</title>
   <defs>
     <linearGradient id="chart-bg" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="${p.bgTop}"/>

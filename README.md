@@ -352,12 +352,19 @@ Secrets：`SSO_CLIENT_SECRET`、`SSO_INTERNAL_SECRET`、`SSO_STATE_SECRET`（≥
 /api/v1/card/java/xcon.top
 /api/v1/card/java/xcon.top?theme=light&layout=compact
 /api/v1/card/java/xcon.top?theme=dark&chart=1
+/api/v1/card/java/xcon.top?chart=1&range=1h
+/api/v1/card/java/xcon.top?layout=compact&chart=1&range=24h
+/api/v1/card/java/xcon.top?chart=1&history=0&theme=light&title=Xcon
 /api/v1/card/java/119.114.103.202:25565?theme=dark&title=测试服务器
 ```
 
-`chart=1` 会把底部「近期状态」心跳条换成最近 48 次检测（约 4 小时）的在线人数折线图：
+`chart=1` 会把底部「近期状态」心跳条换成在线人数折线图，`range` 决定统计范围：
 
 ![带人数折线图的状态卡](docs/card-chart.png)
+
+紧凑布局同样支持，加上 `chart=1` 时高度从 `640×180` 变为 `640×252`：
+
+![紧凑卡片 + 人数折线图](docs/card-compact-chart.png)
 
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
@@ -365,10 +372,21 @@ Secrets：`SSO_CLIENT_SECRET`、`SSO_INTERNAL_SECRET`、`SSO_STATE_SECRET`（≥
 | `layout` | `card` | `card`（完整卡片）/ `compact`（紧凑卡片） |
 | `format` | `svg` | 当前仅支持 `svg`；`png` 将在后续版本提供 |
 | `title` | 后台名称或地址 | 自定义标题，最长 40 字符（XML 转义） |
-| `history` | 已收录且有历史时显示 | `1` 强制显示 / `0` 隐藏底部历史区域（仅 `card`） |
-| `chart` | `0` | `1` 时把心跳条替换为在线人数折线图（仅 `card` 且 `history` 显示时生效） |
+| `range` | `4h` | `1h` / `2h` / `4h` / `24h`；同时作用于心跳条和人数折线图 |
+| `chart` | `0` | `1` 显示在线人数折线图；`card` / `compact` 都支持，且**独立于** `history` |
+| `history` | `1` | 只控制心跳条：`0` 隐藏（`chart=1` 时不起作用） |
 | `icon` | `1` | `0` 使用默认方块图标 |
 | `timeout` / `protocol` | 同 JSON | 快照缺失/过旧时的实时探测参数 |
+
+参数可以自由组合，例如：
+
+| 组合 | 结果 |
+| --- | --- |
+| `layout=compact&chart=1` | 紧凑卡片 + 折线图 |
+| `chart=1&history=0` | 只显示折线图，不显示心跳条 |
+| `chart=1&range=1h` | 折线图只统计最近 1 小时 |
+| `range=24h`（不带 chart） | 心跳条覆盖最近 24 小时 |
+| `theme=light&layout=compact&chart=1&range=24h&title=Xcon` | 全部参数叠加 |
 
 > `chart=1` 用的是历史样本里的 `players`；功能上线前的旧样本没有人数，会显示为断点。JSON 里的 `images.cardChart` 也给出了这个链接。
 

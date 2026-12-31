@@ -23,6 +23,13 @@ export type HistoryRangeKey = keyof typeof HISTORY_RANGES;
 export const HISTORY_RANGE_KEYS = Object.keys(HISTORY_RANGES) as HistoryRangeKey[];
 export const DEFAULT_HISTORY_RANGE: HistoryRangeKey = "24h";
 
+export const HISTORY_RANGE_LABELS: Record<HistoryRangeKey, string> = {
+  "1h": "最近 1 小时",
+  "2h": "最近 2 小时",
+  "4h": "最近 4 小时",
+  "24h": "最近 24 小时",
+};
+
 export interface HistoryPoint {
   /** Unix 毫秒时间戳。 */
   t: number;
