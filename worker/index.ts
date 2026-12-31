@@ -90,8 +90,12 @@ app.use("/api/*", async (c, next) => {
   const headers = c.res.headers;
   applySecurityHeaders(headers);
   headers.set("X-Robots-Tag", "noindex, nofollow");
-  if (c.req.path.startsWith("/api/v1/chart/")) {
-    // 曲线 SVG 需要内联 <style> 实现无 JS 的悬停提示；SVG 内没有任何脚本或用户可控标记。
+  if (
+    c.req.path.startsWith("/api/v1/chart/") ||
+    c.req.path.startsWith("/api/v1/card/")
+  ) {
+    // 曲线 / 卡片里的折线图需要内联 <style> 实现无 JS 的悬停提示；
+    // SVG 由服务端生成，没有脚本和用户可控标记。
     headers.set(
       "Content-Security-Policy",
       "default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'",

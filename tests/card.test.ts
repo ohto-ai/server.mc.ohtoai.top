@@ -125,6 +125,12 @@ test("chart=1 时用在线人数折线图替换心跳条", () => {
   assert.ok(svg.includes('fill-opacity="0.14"'), "折线下方有面积填充");
   assert.ok(!svg.includes("近期状态"), "不再显示心跳条标题");
   assert.ok(!svg.includes("height=\"22\""), "不再绘制心跳条");
+  // 无 JS 悬停提示：CSS 提示框 + 命中区
+  assert.match(svg, /<style>[\s\S]*\.hit:hover \.tip \{ opacity: 1; \}[\s\S]*<\/style>/);
+  assert.match(svg, /<g class="chart-hits">/);
+  assert.ok((svg.match(/<g class="hit">/g) || []).length >= 1);
+  assert.ok((svg.match(/<g class="tip"/g) || []).length >= 1);
+  assert.match(svg, /<g class="tip"[^>]*><rect[^>]*\/><text[^>]*>[^<]*人[^<]*<\/text><\/g>/);
 
   // 关闭时仍是心跳条
   const bars = renderCardSvg(makeData(), { ...CARD_DARK, chart: false });
@@ -154,6 +160,8 @@ test("compact 布局也能叠加人数折线图", () => {
   assert.ok(svg.includes("在线人数 · 最近 4 小时"));
   assert.ok(svg.includes('stroke="#63d471"'));
   assert.ok(svg.includes("在线率 67%"));
+  assert.match(svg, /<g class="chart-hits">/);
+  assert.ok((svg.match(/<g class="tip"/g) || []).length >= 1);
 
   const plain = renderCardSvg(makeData(), { ...CARD_DARK, layout: "compact", chart: false });
   assert.match(plain, /width="640" height="180"/);

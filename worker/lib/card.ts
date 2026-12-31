@@ -8,7 +8,7 @@
 import type { MotdSegment } from "./motd.ts";
 import type { PlayerSample } from "./protocol.ts";
 
-export const CARD_RENDER_VERSION = "2";
+export const CARD_RENDER_VERSION = "4";
 
 export type CardTheme = "dark" | "light";
 export type CardLayout = "card" | "compact";
@@ -419,6 +419,20 @@ function renderHistory(data: CardData, x: number, y: number, width: number, p: P
 }
 
 /** 紧凑的在线人数折线图，替换卡片里的心跳条。 */
+const CHART_TOOLTIP_STYLE = `<style>
+    .chart-hits .hit-area { fill: transparent; pointer-events: all; }
+    .chart-hits .tip { opacity: 0; pointer-events: none; transition: opacity 80ms linear; }
+    .chart-hits .hit:hover .tip { opacity: 1; }
+  </style>`;
+
+function tipWidth(label: string): number {
+  let units = 0;
+  for (const char of label) {
+    units += /[\u2e80-\u9fff\uff00-\uffef]/.test(char) ? 2 : 1;
+  }
+  return units * 5.8 + 14;
+}
+
 function renderHistoryChart(
   data: CardData,
   x: number,
@@ -489,7 +503,45 @@ function renderHistoryChart(
     );
   }
 
-  return `${header}<g>${grid}${shapes.join("")}</g>`;
+  // 无 JS 悬停提示：按列生成透明命中区，命中区里用 CSS :hover 显示 SVG 内部提示框。
+  // Chrome 不会在独立 SVG 文档里显示原生 <title>，所以不依赖它。
+  const columns = Math.min(48, Math.max(1, samples.length));
+  const bandWidth = width / columns;
+  const byColumn = new Map<number, CardHistorySample>();
+  for (const sample of samples) {
+    const ratio = span > 0 ? (sample.t - first) / span : 0;
+    const column = Math.min(columns - 1, Math.max(0, Math.floor(ratio * columns)));
+    const existing = byColumn.get(column);
+    if (!existing || sample.t >= existing.t) byColumn.set(column, sample);
+  }
+  const hits: string[] = [];
+  for (const [column, sample] of [...byColumn.entries()].sort((a, b) => a[0] - b[0])) {
+    const players = sample.players;
+    const labelText =
+      players === null || players === undefined
+        ? `${TIME_FORMAT.format(new Date(sample.t))} · 人数未知`
+        : `${TIME_FORMAT.format(new Date(sample.t))} · ${players} 人${sample.ok ? "" : "（离线）"}`;
+    const boxWidth = tipWidth(labelText);
+    const tipHeight = 18;
+    const px = xOf(sample.t);
+    const py = yOf(players ?? 0);
+    const boxX = Math.min(Math.max(x, px - boxWidth / 2), x + width - boxWidth);
+    // 优先放在点上方，空间不足时放下方，并保证提示框始终留在图表区域内。
+    let boxY = py - tipHeight - 6;
+    if (boxY < y + 2) boxY = py + 6;
+    if (boxY + tipHeight > y + height) {
+      boxY = Math.max(y + 2, y + height - tipHeight);
+    }
+    hits.push(
+      `<g class="hit"><rect class="hit-area" x="${(x + column * bandWidth).toFixed(1)}" y="${y - 4}" width="${bandWidth.toFixed(1)}" height="${height + 8}" fill="transparent" pointer-events="all"><title>${escapeXml(labelText)}</title></rect>` +
+        `<g class="tip" transform="translate(${boxX.toFixed(1)},${boxY.toFixed(1)})">` +
+        `<rect width="${boxWidth.toFixed(1)}" height="18" fill="${p.panelBg}" stroke="${p.border}" stroke-opacity="${p.borderOpacity}"/>` +
+        `<text x="7" y="13" font-family="${FONT_MONO}" font-size="10.5" fill="${p.panelText}">${escapeXml(labelText)}</text>` +
+        `</g></g>`,
+    );
+  }
+
+  return `${header}<g>${grid}${shapes.join("")}</g><g class="chart-hits">${hits.join("")}</g>`;
 }
 
 function sampleRowText(data: CardData): string {
@@ -547,6 +599,7 @@ function renderCardLayout(data: CardData, options: CardOptions, p: Palette): str
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeXml(`${data.title || data.address} 服务器状态`)}">
   <title>${escapeXml(`${data.title || data.address} · ${data.online ? "在线" : "离线"}`)}</title>
   ${defs}
+  ${options.chart ? CHART_TOOLTIP_STYLE : ""}
   <rect width="${width}" height="${height}" fill="url(#card-bg)"/>
   <rect width="${width}" height="${height}" fill="url(#card-grid)"/>
   <rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" fill="none" stroke="${p.border}" stroke-opacity="${p.borderOpacity}"/>
@@ -623,6 +676,7 @@ function renderCompactLayout(data: CardData, options: CardOptions, p: Palette): 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeXml(`${data.title || data.address} 服务器状态`)}">
   <title>${escapeXml(`${data.title || data.address} · ${data.online ? "在线" : "离线"}`)}</title>
   ${defs}
+  ${options.chart ? CHART_TOOLTIP_STYLE : ""}
   <rect width="${width}" height="${height}" fill="url(#card-bg)"/>
   <rect width="${width}" height="${height}" fill="url(#card-grid)"/>
   <rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" fill="none" stroke="${p.border}" stroke-opacity="${p.borderOpacity}"/>

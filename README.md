@@ -358,9 +358,9 @@ Secrets：`SSO_CLIENT_SECRET`、`SSO_INTERNAL_SECRET`、`SSO_STATE_SECRET`（≥
 /api/v1/card/java/119.114.103.202:25565?theme=dark&title=测试服务器
 ```
 
-`chart=1` 会把底部「近期状态」心跳条换成在线人数折线图，`range` 决定统计范围：
+`chart=1` 会把底部「近期状态」心跳条换成在线人数折线图，`range` 决定统计范围；折线图同样带无 JS 悬停提示（CSS 提示框，直接打开 / `<object>` / 内联 SVG 可见，`<img>` 静态图不可交互）：
 
-![带人数折线图的状态卡](docs/card-chart.png)
+![带人数折线图的状态卡（悬停显示人数）](docs/card-chart-tooltip.png)
 
 紧凑布局同样支持，加上 `chart=1` 时高度从 `640×180` 变为 `640×252`：
 
