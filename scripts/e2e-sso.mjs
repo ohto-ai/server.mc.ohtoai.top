@@ -353,8 +353,11 @@ async function main() {
   assert.equal(apiStatus.address, "xcon.top");
   assert.equal(apiStatus.tracked, true);
   assert.equal(apiStatus.icon, null);
-  assert.ok(Array.isArray(apiStatus.history?.samples));
-  assert.equal(typeof apiStatus.history?.uptime, "number");
+  assert.equal(apiStatus.history?.range, "24h");
+  assert.ok(Array.isArray(apiStatus.history?.points));
+  assert.ok(apiStatus.history.points.length >= 1);
+  assert.equal(typeof apiStatus.history?.summary?.uptime, "number");
+  assert.ok(apiStatus.history.points.every((point) => typeof point.t === "number"));
   assert.match(apiStatus.images.card, /\/api\/v1\/card\/java\/xcon\.top\?theme=dark$/);
 
   response = await workerRequest("/api/v1/status/java/xcon.top?history=1&icon=0&timeout=6");
@@ -405,6 +408,40 @@ async function main() {
   response = await workerRequest("/api/v1/card/java/xcon.top", { method: "OPTIONS" });
   assert.equal(response.status, 204);
   assert.equal(response.headers.get("access-control-allow-methods"), "GET, HEAD, OPTIONS");
+
+  // 在线人数历史：默认 24h、支持 1h/2h/4h、ETag/304、参数与权限
+  response = await workerRequest("/api/v1/history/java/xcon.top");
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("access-control-allow-origin"), "*");
+  assert.match(response.headers.get("cache-control") || "", /^public, max-age=60/);
+  const historyEtag = response.headers.get("etag");
+  assert.ok(historyEtag);
+  const history = await json(response);
+  assert.equal(history.ok, true);
+  assert.equal(history.range, "24h");
+  assert.equal(history.rangeSeconds, 86400);
+  assert.ok(Array.isArray(history.points));
+  assert.equal(typeof history.summary.samples, "number");
+  assert.ok(history.points.every((point) => typeof point.t === "number" && typeof point.online === "boolean"));
+
+  response = await workerRequest("/api/v1/history/java/xcon.top", {
+    headers: { "if-none-match": historyEtag },
+  });
+  assert.equal(response.status, 304);
+
+  for (const range of ["1h", "2h", "4h"]) {
+    response = await workerRequest(`/api/v1/history/java/xcon.top?range=${range}`);
+    assert.equal(response.status, 200);
+    assert.equal((await json(response)).range, range);
+  }
+
+  response = await workerRequest("/api/v1/history/java/xcon.top?range=12h");
+  assert.equal(response.status, 400);
+  assert.equal((await json(response)).code, "INVALID_PARAMETER");
+
+  response = await workerRequest("/api/v1/history/java/example.com");
+  assert.equal(response.status, 404);
+  assert.equal((await json(response)).code, "SERVER_NOT_TRACKED");
 
   // 4. 列表与新增（带同源 Origin，用于验证本地 DEV_MODE 下的 CSRF 判定）
   response = await workerRequest("/api/admin/servers", { jar });
@@ -474,6 +511,9 @@ async function main() {
   assert.equal(response.status, 404);
   assert.equal((await json(response)).code, "SERVER_NOT_TRACKED");
   response = await workerRequest("/api/v1/card/java/127.0.0.1:1");
+  assert.equal(response.status, 404);
+  assert.equal((await json(response)).code, "SERVER_NOT_TRACKED");
+  response = await workerRequest("/api/v1/history/java/127.0.0.1:1");
   assert.equal(response.status, 404);
   assert.equal((await json(response)).code, "SERVER_NOT_TRACKED");
 

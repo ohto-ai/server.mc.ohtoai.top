@@ -8,6 +8,8 @@ export interface HistorySample {
   t: number;
   ok: boolean;
   ms: number | null;
+  /** 当次检测的在线人数；离线为 0，未知为 null（历史旧数据没有该字段）。 */
+  players: number | null;
 }
 
 export interface ServerStatusRecord {
@@ -112,9 +114,63 @@ function parseHistory(raw: string | null | undefined): HistorySample[] {
       t: record.t,
       ok: record.ok,
       ms: typeof record.ms === "number" && Number.isFinite(record.ms) ? record.ms : null,
+      players:
+        typeof record.players === "number" && Number.isFinite(record.players)
+          ? Math.max(0, Math.trunc(record.players))
+          : null,
     });
   }
   return history;
+}
+
+export interface ServerHistoryRecord {
+  id: number;
+  name: string;
+  host: string;
+  port: number | null;
+  playersMax: number | null;
+  checkedAt: number | null;
+  history: HistorySample[];
+}
+
+interface HistoryRow {
+  id: number;
+  name: string;
+  host: string;
+  port: number | null;
+  players_max: number | null;
+  checked_at: number | null;
+  history_json: string | null;
+}
+
+/**
+ * 只读取公开展示服务器的历史样本，不加载 favicon / MOTD 等大字段，
+ * 供公开历史 API 使用，避免每台服务器的 CPU 与 D1 读放大。
+ */
+export async function getVisibleServerHistory(
+  env: { DB: D1Database },
+  host: string,
+  port: number | null,
+): Promise<ServerHistoryRecord | null> {
+  const row = await env.DB.prepare(
+    `SELECT s.id, s.name, s.host, s.port, st.players_max, st.checked_at, st.history_json
+     FROM mc_status_servers s
+     LEFT JOIN mc_status_snapshots st ON st.server_id = s.id
+     WHERE s.visible = 1 AND s.host = ? AND COALESCE(s.port, 25565) = ?
+     LIMIT 1`,
+  )
+    .bind(host, port ?? 25565)
+    .first<HistoryRow>();
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    host: row.host,
+    port: row.port ?? null,
+    playersMax: row.players_max ?? null,
+    checkedAt: row.checked_at ?? null,
+    history: parseHistory(row.history_json),
+  };
 }
 
 function toStatus(row: StatusRow): ServerStatusRecord {
@@ -266,9 +322,14 @@ export async function savePingResult(
   result: PingResult,
 ): Promise<ServerStatusRecord> {
   const previous = server.status?.history ?? [];
-  const history = [
+  const history: HistorySample[] = [
     ...previous,
-    { t: result.checkedAt, ok: result.online, ms: result.latencyMs },
+    {
+      t: result.checkedAt,
+      ok: result.online,
+      ms: result.latencyMs,
+      players: result.online ? result.playersOnline : 0,
+    },
   ].slice(-HISTORY_LIMIT);
 
   await env.DB.prepare(

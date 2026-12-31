@@ -18,18 +18,25 @@ import {
   CARD_RENDER_VERSION,
   renderCardSvg,
   type CardData,
-  type CardHistorySample,
   type CardLayout,
   type CardTheme,
 } from "../lib/card.ts";
 import { sha256Hex } from "../lib/crypto.ts";
+import {
+  HISTORY_RANGE_KEYS,
+  buildHistoryWindow,
+  parseHistoryRange,
+  type HistoryRangeKey,
+} from "../lib/history.ts";
 import { ApiError } from "../lib/http.ts";
 import { motdToPlainText, type MotdSegment } from "../lib/motd.ts";
 import { pingOptionsFromEnv, pingServer, type PingOptions } from "../lib/ping.ts";
 import type { PlayerSample } from "../lib/protocol.ts";
 import { staleAfterMs } from "../lib/service.ts";
 import {
+  getVisibleServerHistory,
   listServers,
+  type HistorySample,
   type ServerStatusRecord,
   type ServerWithStatus,
 } from "../lib/store.ts";
@@ -71,7 +78,7 @@ interface ApiSnapshot {
   error: string | null;
   tracked: boolean;
   defaultTitle: string;
-  history: { samples: CardHistorySample[]; uptime: number | null } | null;
+  history: { samples: HistorySample[] } | null;
 }
 
 interface ResolvedSnapshot {
@@ -169,12 +176,7 @@ function isNegativeEntry(value: unknown): boolean {
 
 function historyFromStatus(status: ServerStatusRecord): ApiSnapshot["history"] {
   if (status.history.length === 0) return null;
-  let online = 0;
-  for (const sample of status.history) if (sample.ok) online += 1;
-  return {
-    samples: status.history.slice(-HISTORY_BARS),
-    uptime: online / status.history.length,
-  };
+  return { samples: status.history };
 }
 
 function snapshotFromStored(
@@ -476,12 +478,15 @@ function withPublicHeaders(
   return headers;
 }
 
-async function jsonEtag(snapshot: ApiSnapshot, options: { icon: boolean; history: boolean }): Promise<string> {
+async function jsonEtag(
+  snapshot: ApiSnapshot,
+  options: { icon: boolean; history: boolean; range: string },
+): Promise<string> {
   const fingerprint = [
     "json",
     "v1",
     options.icon ? "i1" : "i0",
-    options.history ? "h1" : "h0",
+    options.history ? `h1:${options.range}` : "h0",
     snapshot.host,
     snapshot.port ?? "auto",
     snapshot.checkedAt,
@@ -522,7 +527,7 @@ async function cardEtag(
 
 function buildStatusJson(
   snapshot: ApiSnapshot,
-  options: { icon: boolean; history: boolean },
+  options: { icon: boolean; history: boolean; range: HistoryRangeKey },
   cached: boolean,
   origin: string,
 ) {
@@ -561,12 +566,24 @@ function buildStatusJson(
     error: snapshot.online ? null : snapshot.error || "服务器离线或无法连接",
   };
   if (options.history && snapshot.history) {
-    body.history = snapshot.history;
+    const window = buildHistoryWindow(snapshot.history.samples, options.range);
+    body.history = {
+      range: window.range,
+      rangeSeconds: window.rangeSeconds,
+      from: new Date(window.from).toISOString(),
+      to: new Date(window.to).toISOString(),
+      points: window.points,
+      summary: window.summary,
+    };
   }
   return body;
 }
 
 function buildCardData(snapshot: ApiSnapshot, title: string, showHistory: boolean): CardData {
+  const samples = showHistory && snapshot.history ? snapshot.history.samples : [];
+  const recent = samples.slice(-HISTORY_BARS);
+  let online = 0;
+  for (const sample of recent) if (sample.ok) online += 1;
   return {
     online: snapshot.online,
     title,
@@ -583,8 +600,8 @@ function buildCardData(snapshot: ApiSnapshot, title: string, showHistory: boolea
     favicon: snapshot.favicon,
     error: snapshot.error,
     tracked: snapshot.tracked,
-    history: showHistory && snapshot.history ? snapshot.history.samples : [],
-    uptime: showHistory && snapshot.history ? snapshot.history.uptime : null,
+    history: recent.map((sample) => ({ t: sample.t, ok: sample.ok, ms: sample.ms })),
+    uptime: recent.length > 0 ? online / recent.length : null,
   };
 }
 
@@ -616,9 +633,17 @@ routes.on(["GET", "HEAD"], "/status/java/:address", wrap(async (c) => {
   const selection = resolvePingSelection(c);
   const icon = parseBooleanParam(c.req.query("icon"), true, "icon");
   const history = parseBooleanParam(c.req.query("history"), false, "history");
+  const range = parseHistoryRange(c.req.query("range"));
+  if (range === null) {
+    throw new ApiError(
+      400,
+      `range 只能是 ${HISTORY_RANGE_KEYS.join(" / ")}`,
+      "INVALID_PARAMETER",
+    );
+  }
 
   const { snapshot, cached } = await resolveSnapshot(c, input, selection);
-  const etag = await jsonEtag(snapshot, { icon, history });
+  const etag = await jsonEtag(snapshot, { icon, history, range });
   const headers = new Headers({
     "Content-Type": "application/json; charset=utf-8",
     ETag: etag,
@@ -633,7 +658,7 @@ routes.on(["GET", "HEAD"], "/status/java/:address", wrap(async (c) => {
   }
 
   const origin = new URL(c.req.url).origin;
-  const body = buildStatusJson(snapshot, { icon, history }, cached, origin);
+  const body = buildStatusJson(snapshot, { icon, history, range }, cached, origin);
   return new Response(JSON.stringify(body), { status: 200, headers });
 }));
 
@@ -704,6 +729,68 @@ routes.on(["GET", "HEAD"], "/card/java/:address", wrap(async (c) => {
   const response = new Response(svg, { status: 200, headers });
   await cachePut(imageKey, response.clone());
   return response;
+}));
+
+/**
+ * 在线人数历史：GET /api/v1/history/java/{address}?range=1h|2h|4h|24h
+ *
+ * 只读取 D1 中已收录且公开展示服务器的历史样本，不触发实时探测、不写 D1。
+ * 数据由 Cron 每 5 分钟写入，因此 1h ≈ 12 个点、2h ≈ 24、4h ≈ 48、24h ≈ 288。
+ */
+routes.on(["GET", "HEAD"], "/history/java/:address", wrap(async (c) => {
+  const input = parseAddress(c);
+  const range = parseHistoryRange(c.req.query("range"));
+  if (range === null) {
+    throw new ApiError(
+      400,
+      `range 只能是 ${HISTORY_RANGE_KEYS.join(" / ")}`,
+      "INVALID_PARAMETER",
+    );
+  }
+
+  const record = await getVisibleServerHistory(c.env, input.host, input.port);
+  if (!record) {
+    throw new ApiError(404, NOT_TRACKED_MESSAGE, "SERVER_NOT_TRACKED");
+  }
+
+  const now = Date.now();
+  const window = buildHistoryWindow(record.history, range, now);
+  const address = apiAddress(record.host, record.port);
+  const lastSample = window.points.length > 0 ? window.points[window.points.length - 1].t : 0;
+  const digest = await sha256Hex(
+    ["history", "v1", range, address, lastSample, window.points.length, now - (now % 60_000)].join("|"),
+  );
+  const etag = `"h1-${digest.slice(0, 16)}"`;
+
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    ETag: etag,
+    "Cache-Control": "public, max-age=60",
+  });
+
+  if (etagMatches(c.req.header("if-none-match"), etag)) {
+    return new Response(null, { status: 304, headers });
+  }
+  if (c.req.method === "HEAD") {
+    return new Response(null, { status: 200, headers });
+  }
+
+  const body = {
+    ok: true,
+    address,
+    host: record.host,
+    port: record.port ?? 25565,
+    name: record.name,
+    checkedAt: record.checkedAt ? new Date(record.checkedAt).toISOString() : null,
+    playersMax: record.playersMax,
+    range: window.range,
+    rangeSeconds: window.rangeSeconds,
+    from: new Date(window.from).toISOString(),
+    to: new Date(window.to).toISOString(),
+    points: window.points,
+    summary: window.summary,
+  };
+  return new Response(JSON.stringify(body), { status: 200, headers });
 }));
 
 export default routes;

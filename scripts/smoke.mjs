@@ -146,6 +146,21 @@ async function main() {
   assert.equal(response.status, 404);
   assert.equal((await response.json()).code, "SERVER_NOT_TRACKED");
 
+  // 在线人数历史：默认 24h，支持 1h/2h/4h
+  response = await request("/api/v1/history/java/xcon.top");
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("cache-control") || "", /^public, max-age=60/);
+  const history = await response.json();
+  assert.equal(history.ok, true);
+  assert.equal(history.range, "24h");
+  assert.ok(Array.isArray(history.points));
+  assert.ok(history.summary && typeof history.summary.samples === "number");
+  for (const range of ["1h", "2h", "4h"]) {
+    const res = await request(`/api/v1/history/java/xcon.top?range=${range}`);
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).range, range);
+  }
+
   console.log(`Smoke OK: ${BASE}`);
   console.log(
     `  在线 ${status.summary.online}/${status.summary.total} · 玩家 ${status.summary.playersOnline}/${status.summary.playersMax} · 平均延迟 ${

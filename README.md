@@ -1,6 +1,6 @@
 # MC 服务器状态 · server.mc.ohtoai.top
 
-一个运行在 **Cloudflare Workers** 上的 Minecraft Java 服务器状态页：访客免登录查看服务器在线状态、玩家数量、版本、延迟、MOTD 与近期在线率；管理员通过 **ohtoai SSO** 登录 `/admin` 管理要检测的服务器；同时提供公开的 JSON 状态 API（`/api/v1/status/java/{address}`）和主页同款 SVG 状态图 API（`/api/v1/card/java/{address}`），可查询后台已添加且公开展示的服务器。
+一个运行在 **Cloudflare Workers** 上的 Minecraft Java 服务器状态页：访客免登录查看服务器在线状态、玩家数量、版本、延迟、MOTD 与近期在线率；管理员通过 **ohtoai SSO** 登录 `/admin` 管理要检测的服务器；同时提供公开的 JSON 状态 API（`/api/v1/status/java/{address}`）、主页同款 SVG 状态图 API（`/api/v1/card/java/{address}`）和在线人数历史 API（`/api/v1/history/java/{address}?range=1h|2h|4h|24h`），可查询后台已添加且公开展示的服务器。
 
 站点地址：<https://server.mc.ohtoai.top/>（部署后生效）
 
@@ -14,7 +14,8 @@
 - **MOTD 完整渲染**：支持传统 `§` 格式代码（含 `§#RRGGBB` / Bungee 十六进制）、JSON Chat Component、命名颜色与粗体 / 斜体 / 下划线 / 删除线。服务端只输出纯文本片段，前端用 `textContent` 渲染，不存在 HTML 注入。
 - **状态页**：在线 / 离线 / 待检测状态、玩家数进度条、版本、延迟、MOTD、在线玩家样本、最近 48 次心跳条、在线率、服务器图标（只接受真正的 PNG data URI）与总体概览；采用与 `dash.ohtoai.top` 相同的按需刷新模式（页面加载时读取一次、不自动轮询，手动刷新需 SSO 登录），明暗主题，移动端适配。
 - **ohtoai SSO 管理后台**：`/admin` 登录、按 `server:admin:access` 权限放行；支持添加 / 编辑 / 删除服务器、设置域名与端口、备注、排序、是否公开展示；支持单台检测与全部检测。名称可留空，点击「读取服务器信息」会从 MOTD 第一行建议名称并预览图标、版本、玩家与 MOTD。
-- **公开 API v1**：`/api/v1/status/java/{address}` 返回 JSON 状态，`/api/v1/card/java/{address}` 返回与主页卡片一致的 SVG 状态图；只允许查询后台已添加且公开展示的服务器（未收录/隐藏统一 404，不触发探测），`CORS *`，支持 `theme` / `layout` / `title` / `history` / `icon` 等参数，带 `ETag` / `304` 与快照/渲染结果缓存，不写 D1。
+- **公开 API v1**：`/api/v1/status/java/{address}` 返回 JSON 状态，`/api/v1/card/java/{address}` 返回与主页卡片一致的 SVG 状态图，`/api/v1/history/java/{address}` 返回在线人数历史；只允许查询后台已添加且公开展示的服务器（未收录/隐藏统一 404，不触发探测），`CORS *`，支持 `theme` / `layout` / `title` / `history` / `range` / `icon` 等参数，带 `ETag` / `304` 与快照/渲染结果缓存，不写 D1。
+- **在线人数曲线**：每张服务器卡片可展开「人数」面板，按 1h / 2h / 4h / 24h 切换，内联 SVG 折线图展示在线人数、峰值 / 平均 / 当前人数与在线率；历史由 Cron 每 5 分钟记录一次，按需加载并缓存 90 秒。
 - **定时检测与历史**：Cron Trigger 每 5 分钟检测所有服务器；每次结果写入 D1 并追加历史样本（每台最多 288 条）。公开接口只在状态缺失或超过 15 分钟未更新时自动补测，正常情况下直接复用 Cron 维护的最新快照，访客访问不会反复触发检测。
 - **安全默认值**：管理会话 Cookie 为 HMAC 签名、HttpOnly、SameSite=Lax、HTTPS 下自动 Secure；OAuth 2.1 + PKCE + state Cookie；同源 CSRF 检查；实时权限校验；严格 CSP；D1 全部使用预编译语句。
 
@@ -172,7 +173,7 @@ npm run e2e:sso
 
 | 命令 | 说明 |
 | --- | --- |
-| `npm test` | 52 个单元测试：VarInt / 封包 / status / favicon、MOTD、SRV、mcsrvstat 解析、SVG 状态图、名称建议、输入校验、签名与 CSRF |
+| `npm test` | 58 个单元测试：VarInt / 封包 / status / favicon、MOTD、SRV、mcsrvstat 解析、SVG 状态图、人数历史窗口、名称建议、输入校验、签名与 CSRF |
 | `npm run typecheck` | `tsc --noEmit` 类型检查 |
 | `npm run smoke` | 只读冒烟测试，默认请求 `http://127.0.0.1:8788`；可设 `SMOKE_BASE_URL=https://server.mc.ohtoai.top` 检查线上 |
 | `npm run e2e:sso` | 需要本地 dev 以模拟 SSO 配置运行，见上节 |
@@ -307,7 +308,8 @@ Secrets：`SSO_CLIENT_SECRET`、`SSO_INTERNAL_SECRET`、`SSO_STATE_SECRET`（≥
 | `timeout` | `4.5` | 快照缺失/过旧时实时探测的超时秒数，范围 1–10 |
 | `protocol` | `765` | 握手协议版本 |
 | `icon` | `1` | 设为 `0` 不返回 base64 图标 |
-| `history` | `0` | 设为 `1` 时附带已收录服务器最近 48 次心跳与在线率 |
+| `history` | `0` | 设为 `1` 时附带在线人数历史（`range` 支持 `1h` / `2h` / `4h` / `24h`，默认 `24h`） |
+| `range` | `24h` | `history=1` 时的时间范围：`1h` / `2h` / `4h` / `24h` |
 
 ```json
 {
@@ -372,6 +374,53 @@ Secrets：`SSO_CLIENT_SECRET`、`SSO_INTERNAL_SECRET`、`SSO_STATE_SECRET`（≥
 - 同一 isolate 内对相同快照/图片 key 的并发请求会合并为一次。
 - 首页服务器卡片和后台列表都提供「SVG / 复制 SVG」按钮，可在浏览器中直接复制对应服务器的完整 SVG 链接（默认 `?theme=dark`）；后台隐藏的服务器需先开启公开展示才能复制使用。
 
+### 在线人数历史：`GET /api/v1/history/java/{address}`
+
+![在线人数曲线](docs/chart.png)
+
+```text
+/api/v1/history/java/xcon.top
+/api/v1/history/java/xcon.top?range=1h
+/api/v1/history/java/xcon.top?range=4h
+```
+
+| 参数 | 默认 | 说明 |
+| --- | --- | --- |
+| `range` | `24h` | `1h` / `2h` / `4h` / `24h`；非法值返回 400 |
+
+返回示例：
+
+```json
+{
+  "ok": true,
+  "address": "xcon.top",
+  "host": "xcon.top",
+  "port": 25565,
+  "name": "Xcon 服务器",
+  "checkedAt": "2026-12-31T14:51:40.357Z",
+  "playersMax": 100,
+  "range": "4h",
+  "rangeSeconds": 14400,
+  "from": "2026-12-31T10:51:40.357Z",
+  "to": "2026-12-31T14:51:40.357Z",
+  "points": [
+    { "t": 1798714286331, "online": true, "players": 14, "latencyMs": 32 }
+  ],
+  "summary": {
+    "samples": 48,
+    "uptime": 0.98,
+    "peakPlayers": 16,
+    "averagePlayers": 13,
+    "currentPlayers": 14
+  }
+}
+```
+
+- `t` 为 Unix 毫秒时间戳；`players` 离线时为 `0`，未知为 `null`（曲线会断开）。
+- 数据由 Cron 每 5 分钟写入一条：`1h` 最多 12 个点、`2h` 24 个、`4h` 48 个、`24h` 288 个。
+- 只读取 D1 中已收录且公开展示服务器的历史，不触发实时探测、不写 D1；`Cache-Control: public, max-age=60` + `ETag`/`304`。
+- 首页卡片的「人数」面板调用同一接口（按需加载，前端缓存 90 秒），未收录 / 隐藏返回 404 `SERVER_NOT_TRACKED`。
+
 ## 接口
 
 | 方法 | 路径 | 鉴权 | 说明 |
@@ -381,6 +430,7 @@ Secrets：`SSO_CLIENT_SECRET`、`SSO_INTERNAL_SECRET`、`SSO_STATE_SECRET`（≥
 | `GET` | `/api/status?refresh=1` | SSO 管理员 | 强制刷新状态（45 秒内重复调用复用快照）；未登录返回 401 与 `loginUrl`；无权限返回 403 |
 | `GET` | `/api/v1/status/java/{address}` | 公开 | JSON 状态（仅后台已收录且公开展示的服务器） |
 | `GET` | `/api/v1/card/java/{address}` | 公开 | SVG 状态图（仅后台已收录且公开展示的服务器） |
+| `GET` | `/api/v1/history/java/{address}` | 公开 | 在线人数历史（`range=1h\|2h\|4h\|24h`，仅后台已收录且公开展示的服务器） |
 | `GET` | `/api/admin/sso/session` | 公开 | 返回 SSO 配置、登录与授权状态 |
 | `GET` | `/api/admin/sso/login?return_to=/admin` | 公开 | 发起 SSO 登录（state + PKCE） |
 | `GET` | `/api/admin/sso/callback` | 公开 | OAuth 回调，校验后签发 `server_admin` Cookie |
@@ -403,7 +453,7 @@ Secrets：`SSO_CLIENT_SECRET`、`SSO_INTERNAL_SECRET`、`SSO_STATE_SECRET`（≥
 - **超时**：单台直连总超时默认 4.5 秒；Pong 最多等待 800 ms，不响应 Pong 时使用 Status 往返耗时作为延迟。
 - **数量与并发**：最多 30 台服务器；检测并发为 4，低于 Workers 单次调用 6 个并发出站连接的限制。
 - **公开 API 限制**：`/api/v1/*` 只查询后台已添加且公开展示的服务器，未收录/隐藏返回 404 且不触发探测；公开 API 不写 D1，状态图默认 SVG（PNG 后续提供），快照与渲染结果走 Cache API + ETag/304。
-- **历史与刷新**：Cron 每 5 分钟检测一次；每台保留最近 288 条 `{t, ok, ms}` 样本，卡片显示最近 48 次心跳。公开页参考 `dash.ohtoai.top` 的刷新方式：**页面加载时只读取一次 `/api/status`，不再定时轮询**（只每 15 秒在本地更新「刚刚 / N 分钟前」）；「刷新状态」按钮在未登录时跳转 ohtoai SSO，登录后回到 `/?refresh=1` 触发强制刷新；已登录但无 `server:admin:access` 权限时按钮禁用；强制刷新有 45 秒冷却，重复点击或 45 秒内再次刷新会复用快照。未带 `refresh=1` 的普通访问只在状态缺失或超过 `STATUS_STALE_SECONDS`（默认 15 分钟）时自动补测。
+- **历史与刷新**：Cron 每 5 分钟检测一次；每台保留最近 288 条 `{t, ok, ms, players}` 样本（约 24 小时），卡片显示最近 48 次心跳，人数曲线可在 1h / 2h / 4h / 24h 之间切换。人数从本版本开始记录，之前的旧样本没有人数信息（曲线上显示为断点），大约 24 小时后 24h 曲线会完整。公开页参考 `dash.ohtoai.top` 的刷新方式：**页面加载时只读取一次 `/api/status`，不再定时轮询**（只每 15 秒在本地更新「刚刚 / N 分钟前」）；「刷新状态」按钮在未登录时跳转 ohtoai SSO，登录后回到 `/?refresh=1` 触发强制刷新；已登录但无 `server:admin:access` 权限时按钮禁用；强制刷新有 45 秒冷却，重复点击或 45 秒内再次刷新会复用快照。未带 `refresh=1` 的普通访问只在状态缺失或超过 `STATUS_STALE_SECONDS`（默认 15 分钟）时自动补测。
 - **隐私**：`PING_MODE=auto` 或 `api` 时，目标主机名 / 端口会发送给 `api.mcsrvstat.us`；`PING_MODE=socket` 不经过第三方。
 - **D1 免费额度**：每 5 分钟一次定时检测，每台每次约 1 次写入；30 台约 8,640 次/天，包含在 D1 免费日额度内。
 

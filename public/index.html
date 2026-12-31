@@ -343,6 +343,23 @@
           <div class="sample-list"></div>
         </div>
 
+        <div class="chart-panel" hidden>
+          <div class="chart-head">
+            <span class="chart-title">在线人数</span>
+            <div class="range-tabs" role="group" aria-label="时间范围">
+              <button type="button" class="range-tab" data-range="1h" aria-pressed="false">1h</button>
+              <button type="button" class="range-tab" data-range="2h" aria-pressed="false">2h</button>
+              <button type="button" class="range-tab" data-range="4h" aria-pressed="false">4h</button>
+              <button type="button" class="range-tab is-active" data-range="24h" aria-pressed="true">24h</button>
+            </div>
+          </div>
+          <div class="chart-canvas">
+            <svg class="chart" viewBox="0 0 320 150" role="img" aria-label="在线人数曲线"></svg>
+            <p class="chart-note" hidden></p>
+          </div>
+          <div class="chart-summary" aria-live="polite"></div>
+        </div>
+
         <div class="offline-detail" hidden>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="9" />
@@ -361,6 +378,13 @@
             <span class="checked-at" data-checked-at=""></span>
             <span class="server-meta-actions">
               <span class="source-badge" hidden></span>
+              <button type="button" class="chart-toggle" title="查看在线人数曲线" aria-label="查看在线人数曲线" aria-expanded="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 17 9 11l4 4 8-8" />
+                  <path d="M3 21h18" />
+                </svg>
+                <span>人数</span>
+              </button>
               <button type="button" class="svg-copy" title="复制 SVG 状态图链接" aria-label="复制 SVG 状态图链接">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="3" y="3" width="18" height="18" />

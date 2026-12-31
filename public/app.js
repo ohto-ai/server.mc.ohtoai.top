@@ -1,6 +1,14 @@
 const RELATIVE_TIME_TICK_MS = 15_000;
 const HISTORY_BARS = 48;
 const MAX_SAMPLE_CHIPS = 8;
+const SVG_NS = "http://www.w3.org/2000/svg";
+const CHART_CACHE_MS = 90_000;
+const chartCache = new Map();
+const CHART_TIME_FORMAT = new Intl.DateTimeFormat("zh-CN", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
 const NUMBER_FORMAT = new Intl.NumberFormat("zh-CN");
 const DATE_TIME_FORMAT = new Intl.DateTimeFormat("zh-CN", {
   month: "2-digit",
@@ -333,6 +341,240 @@ function svgCardUrl(address) {
   return `${window.location.origin}/api/v1/card/java/${encodeURIComponent(address)}?theme=dark`;
 }
 
+// ---------------------------------------------------------------------------
+// 在线人数曲线
+// ---------------------------------------------------------------------------
+
+function svgNode(name, attrs = {}) {
+  const node = document.createElementNS(SVG_NS, name);
+  for (const [key, value] of Object.entries(attrs)) {
+    node.setAttribute(key, String(value));
+  }
+  return node;
+}
+
+function niceMax(value) {
+  if (!Number.isFinite(value) || value <= 0) return 5;
+  const pow = 10 ** Math.floor(Math.log10(value));
+  const n = value / pow;
+  const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10;
+  return Math.max(5, step * pow);
+}
+
+function formatChartTime(timestamp) {
+  const date = new Date(timestamp);
+  return Number.isNaN(date.getTime()) ? "—" : CHART_TIME_FORMAT.format(date);
+}
+
+function setChartNote(card, text) {
+  const note = card.querySelector(".chart-note");
+  if (!note) return;
+  note.hidden = !text;
+  note.textContent = text || "";
+}
+
+function renderChart(card, data) {
+  const svg = card.querySelector(".chart");
+  const summaryEl = card.querySelector(".chart-summary");
+  if (!svg || !summaryEl) return;
+  svg.replaceChildren();
+  svg.classList.remove("is-loading");
+
+  const points = Array.isArray(data.points) ? data.points : [];
+  const known = points.filter((point) => typeof point.players === "number");
+  if (known.length === 0) {
+    setChartNote(card, "暂无在线人数数据（功能上线后每 5 分钟记录一次）");
+    summaryEl.textContent = "";
+    return;
+  }
+  setChartNote(card, "");
+
+  // 卡片本身较窄，viewBox 用 320 宽保证文字接近 1:1，不会被缩得太小。
+  const W = 320;
+  const H = 150;
+  const padL = 26;
+  const padR = 6;
+  const padT = 10;
+  const padB = 20;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const from = Date.parse(data.from);
+  const to = Date.parse(data.to);
+  const span = Math.max(1, (Number.isFinite(to) ? to : Date.now()) - (Number.isFinite(from) ? from : 0));
+  const start = Number.isFinite(from) ? from : Date.now() - span;
+  const yMax = niceMax(Math.max(...known.map((point) => point.players), 1));
+
+  const xOf = (t) => padL + Math.min(1, Math.max(0, (t - start) / span)) * plotW;
+  const yOf = (players) => padT + plotH - (Math.min(players, yMax) / yMax) * plotH;
+
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+  // 横向网格与 Y 轴刻度
+  for (const [ratio, value] of [
+    [0, yMax],
+    [0.5, Math.round(yMax / 2)],
+    [1, 0],
+  ]) {
+    const y = padT + plotH * ratio;
+    svg.appendChild(
+      svgNode("line", { x1: padL, y1: y, x2: W - padR, y2: y, class: "chart-grid-line" }),
+    );
+    svg.appendChild(
+      svgNode("text", { x: padL - 6, y: y + 3, "text-anchor": "end", class: "chart-axis-label" }),
+    ).textContent = String(value);
+  }
+
+  // X 轴时间刻度
+  for (const [ratio, time] of [
+    [0, start],
+    [0.5, start + span / 2],
+    [1, start + span],
+  ]) {
+    const anchor = ratio === 0 ? "start" : ratio === 1 ? "end" : "middle";
+    const text = svgNode("text", {
+      x: padL + plotW * ratio,
+      y: H - 6,
+      "text-anchor": anchor,
+      class: "chart-axis-label",
+    });
+    text.textContent = formatChartTime(time);
+    svg.appendChild(text);
+  }
+
+  // 把连续的非空点切成线段，遇到未知值断开
+  const segments = [];
+  let current = [];
+  for (const point of points) {
+    if (typeof point.players === "number") {
+      current.push(point);
+    } else if (current.length > 0) {
+      segments.push(current);
+      current = [];
+    }
+  }
+  if (current.length > 0) segments.push(current);
+
+  for (const segment of segments) {
+    if (segment.length === 0) continue;
+    const coords = segment.map((point) => [xOf(point.t), yOf(point.players)]);
+    if (coords.length > 1) {
+      const line = coords.map(([x, y], index) => `${index === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+      const area = `${line} L${coords[coords.length - 1][0].toFixed(1)},${(padT + plotH).toFixed(1)} L${coords[0][0].toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
+      svg.appendChild(svgNode("path", { d: area, class: "chart-area" }));
+      svg.appendChild(svgNode("path", { d: line, class: "chart-line" }));
+    }
+    if (points.length <= 72) {
+      for (const point of segment) {
+        const dot = svgNode("circle", {
+          cx: xOf(point.t).toFixed(1),
+          cy: yOf(point.players).toFixed(1),
+          r: 2,
+          class: `chart-dot${point.online ? "" : " is-offline"}`,
+        });
+        const title = svgNode("title");
+        title.textContent = `${formatChartTime(point.t)} · ${point.players} 人${point.online ? "" : "（离线）"}`;
+        dot.appendChild(title);
+        svg.appendChild(dot);
+      }
+    }
+  }
+
+  const summary = data.summary || {};
+  const parts = [
+    ["当前", summary.currentPlayers],
+    ["峰值", summary.peakPlayers],
+    ["平均", summary.averagePlayers],
+    [
+      "在线率",
+      typeof summary.uptime === "number" ? `${Math.round(summary.uptime * 100)}%` : null,
+    ],
+  ];
+  summaryEl.replaceChildren();
+  for (const [label, value] of parts) {
+    const item = document.createElement("span");
+    const strong = document.createElement("strong");
+    strong.textContent = value === null || value === undefined ? "—" : String(value);
+    item.append(`${label} `, strong);
+    summaryEl.appendChild(item);
+  }
+  if (known.length < 2) {
+    const hint = document.createElement("span");
+    hint.textContent = "数据积累中，每 5 分钟记录一次";
+    summaryEl.appendChild(hint);
+  }
+}
+
+async function loadChart(card, range) {
+  const address = card.dataset.address || "";
+  const svg = card.querySelector(".chart");
+  const key = `${address}|${range}`;
+  const cached = chartCache.get(key);
+  if (cached && Date.now() - cached.at < CHART_CACHE_MS) {
+    renderChart(card, cached.data);
+    return;
+  }
+
+  svg?.classList.add("is-loading");
+  setChartNote(card, "正在加载…");
+  try {
+    const response = await fetch(
+      `/api/v1/history/java/${encodeURIComponent(address)}?range=${encodeURIComponent(range)}`,
+      { headers: { accept: "application/json" } },
+    );
+    let payload = null;
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+    if (!response.ok || !payload || payload.ok !== true) {
+      throw new Error(
+        payload && typeof payload.error === "string"
+          ? payload.error
+          : `历史接口返回 HTTP ${response.status}`,
+      );
+    }
+    chartCache.set(key, { at: Date.now(), data: payload });
+    renderChart(card, payload);
+  } catch (error) {
+    svg?.replaceChildren();
+    svg?.classList.remove("is-loading");
+    card.querySelector(".chart-summary").textContent = "";
+    setChartNote(
+      card,
+      error instanceof TypeError
+        ? "无法连接到历史接口，请稍后重试"
+        : error instanceof Error
+          ? error.message
+          : "读取在线人数失败",
+    );
+  }
+}
+
+function handleChartToggle(card, button) {
+  const panel = card.querySelector(".chart-panel");
+  if (!panel) return;
+  const willShow = panel.hidden;
+  panel.hidden = !willShow;
+  button.classList.toggle("is-active", willShow);
+  button.setAttribute("aria-expanded", String(willShow));
+  if (!willShow) return;
+  const range =
+    panel.querySelector(".range-tab.is-active")?.dataset.range || "24h";
+  loadChart(card, range);
+}
+
+function handleRangeTab(card, tab) {
+  const panel = card.querySelector(".chart-panel");
+  for (const button of panel.querySelectorAll(".range-tab")) {
+    const active = button === tab;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
+  loadChart(card, tab.dataset.range || "24h");
+}
+
 function createServerCard(server) {
   const fragment = dom.template.content.cloneNode(true);
   const card = fragment.querySelector(".server-card");
@@ -370,6 +612,7 @@ function createServerCard(server) {
       : "离线";
 
   const address = typeof server.address === "string" ? server.address : server.host;
+  card.dataset.address = address;
   const addressButton = card.querySelector(".address-copy");
   addressButton.dataset.address = address;
   addressButton.title = `复制服务器地址：${address}`;
@@ -732,6 +975,20 @@ function bindEvents() {
       if (!url) return;
       const copied = await copyText(url);
       showToast(copied ? "已复制 SVG 状态图链接" : "复制失败，请手动复制", copied ? "info" : "error");
+      return;
+    }
+
+    const chartButton = event.target.closest(".chart-toggle");
+    if (chartButton) {
+      const card = chartButton.closest(".server-card");
+      if (card) handleChartToggle(card, chartButton);
+      return;
+    }
+
+    const rangeTab = event.target.closest(".range-tab");
+    if (rangeTab) {
+      const card = rangeTab.closest(".server-card");
+      if (card) handleRangeTab(card, rangeTab);
     }
   });
 }
