@@ -51,6 +51,35 @@ test("曲线 SVG 输出 720×340，包含标题、坐标与统计", () => {
   assert.ok(!svg.includes("rx="), "保持直角风格");
 });
 
+test("每个数据点都有无 JS 悬停提示（<title> 嵌在命中区里）", () => {
+  const svg = renderChartSvg(makeData(), { theme: "dark" });
+  const hits = (svg.match(/pointer-events="all"/g) || []).length;
+  assert.ok(hits >= 2, `命中区数量 ${hits}`);
+  // 根 <title>（无障碍名称）+ 每个命中区一个 <title>
+  assert.equal((svg.match(/<title>/g) || []).length, hits + 1);
+  assert.match(
+    svg,
+    /<rect[^>]*pointer-events="all"[^>]*><title>[^<]*· [0-9]+ 人<\/title><\/rect>/,
+  );
+  assert.match(svg, /<g class="chart-hits">/);
+
+  // 24h 密集数据按列合并到最多 90 个命中区，仍可悬停
+  const points = Array.from({ length: 288 }, (_, index) =>
+    point((287 - index) * 5, index % 50, index % 37 !== 0),
+  );
+  const dense = renderChartSvg(
+    makeData({
+      range: "24h",
+      from: NOW - 24 * 60 * MINUTE,
+      points,
+      summary: { samples: 288, uptime: 0.99, peakPlayers: 49, averagePlayers: 24, currentPlayers: 49 },
+    }),
+    { theme: "dark" },
+  );
+  assert.equal((dense.match(/pointer-events="all"/g) || []).length, 90);
+  assert.match(dense, /（离线）<\/title>/);
+});
+
 test("时间范围标签与主题切换", () => {
   const oneHour = renderChartSvg(makeData({ range: "1h" }), { theme: "light" });
   assert.ok(oneHour.includes("最近 1 小时"));

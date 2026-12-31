@@ -466,18 +466,48 @@ function renderChart(card, data) {
     }
     if (points.length <= 72) {
       for (const point of segment) {
-        const dot = svgNode("circle", {
-          cx: xOf(point.t).toFixed(1),
-          cy: yOf(point.players).toFixed(1),
-          r: 2,
-          class: `chart-dot${point.online ? "" : " is-offline"}`,
-        });
-        const title = svgNode("title");
-        title.textContent = `${formatChartTime(point.t)} · ${point.players} 人${point.online ? "" : "（离线）"}`;
-        dot.appendChild(title);
-        svg.appendChild(dot);
+        svg.appendChild(
+          svgNode("circle", {
+            cx: xOf(point.t).toFixed(1),
+            cy: yOf(point.players).toFixed(1),
+            r: 2,
+            class: `chart-dot${point.online ? "" : " is-offline"}`,
+          }),
+        );
       }
     }
+  }
+
+  // 无 JS 悬停提示：按列生成透明命中区，每个命中区嵌一个 <title>。
+  if (points.length > 0) {
+    const columns = Math.min(40, Math.max(1, points.length));
+    const bandWidth = plotW / columns;
+    const byColumn = new Map();
+    for (const point of points) {
+      const ratio = span > 0 ? (point.t - start) / span : 0;
+      const column = Math.min(columns - 1, Math.max(0, Math.floor(ratio * columns)));
+      const existing = byColumn.get(column);
+      if (!existing || point.t >= existing.t) byColumn.set(column, point);
+    }
+    const hits = svgNode("g", { class: "chart-hits" });
+    for (const [column, point] of [...byColumn.entries()].sort((a, b) => a[0] - b[0])) {
+      const rect = svgNode("rect", {
+        x: (padL + column * bandWidth).toFixed(1),
+        y: padT - 4,
+        width: bandWidth.toFixed(1),
+        height: plotH + 8,
+        fill: "transparent",
+        "pointer-events": "all",
+      });
+      const title = svgNode("title");
+      title.textContent =
+        point.players === null
+          ? `${formatChartTime(point.t)} · 人数未知`
+          : `${formatChartTime(point.t)} · ${point.players} 人${point.online ? "" : "（离线）"}`;
+      rect.appendChild(title);
+      hits.appendChild(rect);
+    }
+    svg.appendChild(hits);
   }
 
   const summary = data.summary || {};

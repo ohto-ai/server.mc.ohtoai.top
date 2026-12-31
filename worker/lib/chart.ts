@@ -153,10 +153,33 @@ export function renderChartSvg(data: ChartSvgData, options: ChartSvgOptions): st
         const y = yOf(point.players ?? 0).toFixed(1);
         const color = point.online ? p.accentStrong : p.danger;
         shapes.push(`<circle cx="${x}" cy="${y}" r="2.6" fill="${color}"/>`);
-        shapes.push(
-          `<title>${escapeXml(`${clock(point.t)} · ${point.players ?? 0} 人${point.online ? "" : "（离线）"}`)}</title>`,
-        );
       }
+    }
+  }
+
+  // 无 JS 悬停提示：按列生成透明命中区，每个命中区里嵌一个 <title>。
+  // 浏览器只有在内联 SVG 或 <object>/<iframe> 嵌入时才会显示 <title>；<img> 引用的 SVG 不显示。
+  const hits: string[] = [];
+  if (data.points.length > 0) {
+    const columns = Math.min(90, Math.max(1, data.points.length));
+    const bandWidth = plotW / columns;
+    const byColumn = new Map<number, HistoryPoint>();
+    for (const point of data.points) {
+      const ratio = span > 0 ? (point.t - data.from) / span : 0;
+      const column = Math.min(columns - 1, Math.max(0, Math.floor(ratio * columns)));
+      // 同一列取最新的样本
+      const existing = byColumn.get(column);
+      if (!existing || point.t >= existing.t) byColumn.set(column, point);
+    }
+    for (const [column, point] of [...byColumn.entries()].sort((a, b) => a[0] - b[0])) {
+      const label =
+        point.players === null
+          ? `${clock(point.t)} · 人数未知`
+          : `${clock(point.t)} · ${point.players} 人${point.online ? "" : "（离线）"}`;
+      const x = (PAD_L + column * bandWidth).toFixed(1);
+      hits.push(
+        `<rect x="${x}" y="${PLOT_TOP - 6}" width="${bandWidth.toFixed(1)}" height="${plotH + 12}" fill="transparent" pointer-events="all"><title>${escapeXml(label)}</title></rect>`,
+      );
     }
   }
 
@@ -190,6 +213,7 @@ export function renderChartSvg(data: ChartSvgData, options: ChartSvgOptions): st
 
   ${grid.join("")}
   <g clip-path="url(#chart-clip)">${shapes.join("")}</g>
+  <g class="chart-hits">${hits.join("")}</g>
   ${xLabels.join("")}
   ${emptyNote}
 
