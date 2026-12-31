@@ -34,9 +34,9 @@ function makeData(overrides: Partial<CardData> = {}): CardData {
     error: null,
     tracked: true,
     history: [
-      { t: 1, ok: true, ms: 200 },
-      { t: 2, ok: false, ms: null },
-      { t: 3, ok: true, ms: 210 },
+      { t: 1, ok: true, ms: 200, players: 3 },
+      { t: 2, ok: false, ms: null, players: 0 },
+      { t: 3, ok: true, ms: 210, players: 5 },
     ],
     uptime: 0.667,
     ...overrides,
@@ -115,6 +115,29 @@ test("离线状态显示离线徽标、错误原因与占位数据", () => {
   assert.ok(svg.includes("#ff8181"));
   assert.ok(svg.includes("在线率 0%"));
   assert.ok(!svg.includes("<image "), "没有 favicon 时使用默认方块图标");
+});
+
+test("chart=1 时用在线人数折线图替换心跳条", () => {
+  const svg = renderCardSvg(makeData(), { ...CARD_DARK, chart: true });
+  assert.ok(svg.includes("在线人数"));
+  assert.ok(svg.includes("在线率 67%"));
+  assert.ok(svg.includes('stroke="#63d471"'), "折线使用强调色");
+  assert.ok(svg.includes('fill-opacity="0.14"'), "折线下方有面积填充");
+  assert.ok(!svg.includes("近期状态"), "不再显示心跳条标题");
+  assert.ok(!svg.includes("height=\"22\""), "不再绘制心跳条");
+
+  // 关闭时仍是心跳条
+  const bars = renderCardSvg(makeData(), { ...CARD_DARK, chart: false });
+  assert.ok(bars.includes("近期状态"));
+  assert.ok(bars.includes("height=\"22\""));
+});
+
+test("chart=1 但没有人数数据时显示占位文字", () => {
+  const svg = renderCardSvg(
+    makeData({ history: [{ t: 1, ok: true, ms: 200, players: null }] }),
+    { ...CARD_DARK, chart: true },
+  );
+  assert.ok(svg.includes("暂无在线人数数据"));
 });
 
 test("compact 布局输出 640×180 SVG，包含玩家 / 版本 / 延迟", () => {

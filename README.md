@@ -351,8 +351,13 @@ Secrets：`SSO_CLIENT_SECRET`、`SSO_INTERNAL_SECRET`、`SSO_STATE_SECRET`（≥
 ```text
 /api/v1/card/java/xcon.top
 /api/v1/card/java/xcon.top?theme=light&layout=compact
+/api/v1/card/java/xcon.top?theme=dark&chart=1
 /api/v1/card/java/119.114.103.202:25565?theme=dark&title=测试服务器
 ```
+
+`chart=1` 会把底部「近期状态」心跳条换成最近 48 次检测（约 4 小时）的在线人数折线图：
+
+![带人数折线图的状态卡](docs/card-chart.png)
 
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
@@ -360,9 +365,12 @@ Secrets：`SSO_CLIENT_SECRET`、`SSO_INTERNAL_SECRET`、`SSO_STATE_SECRET`（≥
 | `layout` | `card` | `card`（完整卡片）/ `compact`（紧凑卡片） |
 | `format` | `svg` | 当前仅支持 `svg`；`png` 将在后续版本提供 |
 | `title` | 后台名称或地址 | 自定义标题，最长 40 字符（XML 转义） |
-| `history` | 已收录且有历史时显示 | `1` 强制显示 / `0` 隐藏心跳条（仅 `card`） |
+| `history` | 已收录且有历史时显示 | `1` 强制显示 / `0` 隐藏底部历史区域（仅 `card`） |
+| `chart` | `0` | `1` 时把心跳条替换为在线人数折线图（仅 `card` 且 `history` 显示时生效） |
 | `icon` | `1` | `0` 使用默认方块图标 |
 | `timeout` / `protocol` | 同 JSON | 快照缺失/过旧时的实时探测参数 |
+
+> `chart=1` 用的是历史样本里的 `players`；功能上线前的旧样本没有人数，会显示为断点。JSON 里的 `images.cardChart` 也给出了这个链接。
 
 缓存与额度：
 

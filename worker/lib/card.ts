@@ -17,6 +17,8 @@ export interface CardHistorySample {
   t: number;
   ok: boolean;
   ms: number | null;
+  /** 当次检测的在线人数；未知为 null，离线为 0。 */
+  players?: number | null;
 }
 
 export interface CardData {
@@ -44,6 +46,8 @@ export interface CardOptions {
   layout: CardLayout;
   showHistory: boolean;
   showIcon: boolean;
+  /** true 时把「近期状态」心跳条换成在线人数折线图（仅 card 布局）。 */
+  chart?: boolean;
 }
 
 export interface Palette {
@@ -411,6 +415,78 @@ function renderHistory(data: CardData, x: number, y: number, width: number, p: P
     ${bars.join("")}`;
 }
 
+/** 紧凑的在线人数折线图，替换卡片里的心跳条。 */
+function renderHistoryChart(
+  data: CardData,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  p: Palette,
+): string {
+  const samples = data.history.slice(-HISTORY_BARS);
+  const uptime =
+    data.uptime === null
+      ? "—"
+      : `${Math.max(0, Math.min(100, Math.round(data.uptime * 100)))}%`;
+  const header =
+    `<text x="${x}" y="${y - 10}" font-size="11" fill="${p.faint}">在线人数</text>` +
+    `<text x="${x + width}" y="${y - 10}" text-anchor="end" font-family="${FONT_MONO}" font-size="11" fill="${p.muted}">在线率 ${uptime}</text>`;
+
+  const known = samples.filter((sample) => typeof sample.players === "number");
+  if (known.length === 0) {
+    return `${header}<text x="${x}" y="${y + height / 2 + 4}" font-size="11" fill="${p.faint}">暂无在线人数数据</text>`;
+  }
+
+  const maxPlayers = Math.max(1, ...known.map((sample) => sample.players ?? 0));
+  const pow = 10 ** Math.floor(Math.log10(maxPlayers));
+  const ratio = maxPlayers / pow;
+  const step = ratio <= 1 ? 1 : ratio <= 2 ? 2 : ratio <= 5 ? 5 : 10;
+  const yMax = Math.max(5, step * pow);
+
+  const first = samples[0].t;
+  const last = samples[samples.length - 1].t;
+  const span = Math.max(1, last - first);
+  const xOf = (t: number) => x + Math.min(1, Math.max(0, (t - first) / span)) * width;
+  const yOf = (players: number) => y + height - (Math.min(players, yMax) / yMax) * height;
+
+  // 网格：0 / 一半 / 上限
+  const grid = [0, 0.5, 1]
+    .map((r) => {
+      const gy = y + height * r;
+      return `<line x1="${x}" y1="${gy.toFixed(1)}" x2="${x + width}" y2="${gy.toFixed(1)}" stroke="${p.border}" stroke-opacity="${p.borderSoftOpacity}"/>`;
+    })
+    .join("");
+
+  const segments: CardHistorySample[][] = [];
+  let current: CardHistorySample[] = [];
+  for (const sample of samples) {
+    if (typeof sample.players === "number") {
+      current.push(sample);
+    } else if (current.length > 0) {
+      segments.push(current);
+      current = [];
+    }
+  }
+  if (current.length > 0) segments.push(current);
+
+  const shapes: string[] = [];
+  for (const segment of segments) {
+    const coords = segment.map((sample) => [xOf(sample.t), yOf(sample.players ?? 0)] as const);
+    if (coords.length < 2) continue;
+    const line = coords
+      .map(([px, py], index) => `${index === 0 ? "M" : "L"}${px.toFixed(1)},${py.toFixed(1)}`)
+      .join(" ");
+    const area = `${line} L${coords[coords.length - 1][0].toFixed(1)},${(y + height).toFixed(1)} L${coords[0][0].toFixed(1)},${(y + height).toFixed(1)} Z`;
+    shapes.push(`<path d="${area}" fill="${p.accentStrong}" fill-opacity="0.14"/>`);
+    shapes.push(
+      `<path d="${line}" fill="none" stroke="${p.accentStrong}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`,
+    );
+  }
+
+  return `${header}<g>${grid}${shapes.join("")}</g>`;
+}
+
 function sampleRowText(data: CardData): string {
   const sample = Array.isArray(data.playersSample)
     ? data.playersSample.filter((item) => item && typeof item.name === "string" && item.name)
@@ -496,7 +572,13 @@ function renderCardLayout(data: CardData, options: CardOptions, p: Palette): str
       ? `<text x="28" y="298" font-family="${FONT_SANS}" font-size="12" fill="${p.faint}" clip-path="url(#clip-sample)">在线玩家  <tspan fill="${p.textSoft}" font-family="${FONT_MONO}">${escapeXml(truncateUnits(samples, 76))}</tspan></text>`
       : ""
   }
-  ${showHistory ? renderHistory(data, 28, 332, 664, p) : ""}
+  ${
+    showHistory
+      ? options.chart
+        ? renderHistoryChart(data, 28, 322, 664, 44, p)
+        : renderHistory(data, 28, 332, 664, p)
+      : ""
+  }
 
   <line x1="28" y1="370" x2="692" y2="370" stroke="${p.border}" stroke-opacity="${p.borderSoftOpacity}"/>
   <text x="28" y="392" font-family="${FONT_SANS}" font-size="11" fill="${p.faint}" clip-path="url(#clip-footer-left)">${escapeXml(checkedLabel)}</text>

@@ -507,6 +507,7 @@ async function cardEtag(
     title: string;
     showHistory: boolean;
     showIcon: boolean;
+    chart: boolean;
   },
 ): Promise<string> {
   const fingerprint = [
@@ -516,6 +517,7 @@ async function cardEtag(
     options.layout,
     options.showHistory ? "h1" : "h0",
     options.showIcon ? "i1" : "i0",
+    options.chart ? "c1" : "c0",
     options.title,
     snapshot.host,
     snapshot.port ?? "auto",
@@ -562,6 +564,7 @@ function buildStatusJson(
     icon: options.icon ? snapshot.favicon : null,
     images: {
       card: `${base}?theme=dark`,
+      cardChart: `${base}?theme=dark&chart=1`,
       compact: `${base}?layout=compact&theme=dark`,
       chart: `${origin}/api/v1/chart/java/${encodeURIComponent(snapshot.address)}?range=24h&theme=dark`,
     },
@@ -602,7 +605,12 @@ function buildCardData(snapshot: ApiSnapshot, title: string, showHistory: boolea
     favicon: snapshot.favicon,
     error: snapshot.error,
     tracked: snapshot.tracked,
-    history: recent.map((sample) => ({ t: sample.t, ok: sample.ok, ms: sample.ms })),
+    history: recent.map((sample) => ({
+      t: sample.t,
+      ok: sample.ok,
+      ms: sample.ms,
+      players: sample.players,
+    })),
     uptime: recent.length > 0 ? online / recent.length : null,
   };
 }
@@ -673,6 +681,7 @@ routes.on(["GET", "HEAD"], "/card/java/:address", wrap(async (c) => {
   const titleParam = parseTitleParam(c.req.query("title"));
   const historyParam = parseNullableBooleanParam(c.req.query("history"), "history");
   const icon = parseBooleanParam(c.req.query("icon"), true, "icon");
+  const chartParam = parseBooleanParam(c.req.query("chart"), false, "chart");
 
   const { snapshot, cached } = await resolveSnapshot(c, input, selection);
   const title = titleParam || snapshot.defaultTitle || snapshot.address;
@@ -682,6 +691,7 @@ routes.on(["GET", "HEAD"], "/card/java/:address", wrap(async (c) => {
       ? Boolean(snapshot.history && snapshot.history.samples.length > 0)
       : historyParam && Boolean(snapshot.history && snapshot.history.samples.length > 0));
   const showIcon = icon;
+  const chart = chartParam && layout === "card" && showHistory;
 
   const etag = await cardEtag(snapshot, {
     theme,
@@ -689,11 +699,12 @@ routes.on(["GET", "HEAD"], "/card/java/:address", wrap(async (c) => {
     title,
     showHistory,
     showIcon,
+    chart,
   });
 
   const origin = new URL(c.req.url).origin;
   const titleHash = (await sha256Hex(title)).slice(0, 12);
-  const imageKey = `${origin}/__cache/v1/card/v${CARD_RENDER_VERSION}/${format}/${layout}/${theme}/h${showHistory ? 1 : 0}/i${showIcon ? 1 : 0}/t${titleHash}/${encodeURIComponent(snapshot.host)}/${snapshot.port ?? "auto"}/${snapshot.checkedAt}`;
+  const imageKey = `${origin}/__cache/v1/card/v${CARD_RENDER_VERSION}/${format}/${layout}/${theme}/h${showHistory ? 1 : 0}/i${showIcon ? 1 : 0}/c${chart ? 1 : 0}/t${titleHash}/${encodeURIComponent(snapshot.host)}/${snapshot.port ?? "auto"}/${snapshot.checkedAt}`;
 
   const cachedImage = await cacheGet(imageKey);
   if (cachedImage) {
@@ -727,7 +738,7 @@ routes.on(["GET", "HEAD"], "/card/java/:address", wrap(async (c) => {
   }
 
   const cardData = buildCardData(snapshot, title, showHistory);
-  const svg = renderCardSvg(cardData, { theme, layout, showHistory, showIcon });
+  const svg = renderCardSvg(cardData, { theme, layout, showHistory, showIcon, chart });
   const response = new Response(svg, { status: 200, headers });
   await cachePut(imageKey, response.clone());
   return response;

@@ -168,6 +168,12 @@ async function main() {
   assert.match(chartSvg, /^<svg /);
   assert.ok(chartSvg.includes("xcon.top"));
 
+  // 卡片可切换成在线人数折线图
+  response = await request("/api/v1/card/java/xcon.top?theme=dark&chart=1");
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") || "", /^image\/svg\+xml/);
+  assert.ok((await response.text()).includes("在线人数"));
+
   console.log(`Smoke OK: ${BASE}`);
   console.log(
     `  在线 ${status.summary.online}/${status.summary.total} · 玩家 ${status.summary.playersOnline}/${status.summary.playersMax} · 平均延迟 ${

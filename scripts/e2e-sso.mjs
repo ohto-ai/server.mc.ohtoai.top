@@ -460,6 +460,13 @@ async function main() {
   });
   assert.equal(response.status, 304);
 
+  response = await workerRequest("/api/v1/card/java/xcon.top?theme=dark&chart=1&timeout=6");
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") || "", /^image\/svg\+xml/);
+  const cardChart = await response.text();
+  assert.ok(cardChart.includes("在线人数"));
+  assert.ok(!cardChart.includes("近期状态"));
+
   response = await workerRequest("/api/v1/chart/java/xcon.top?range=3h");
   assert.equal(response.status, 400);
 
