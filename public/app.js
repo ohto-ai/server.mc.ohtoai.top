@@ -505,10 +505,17 @@ function renderChart(card, data) {
   }
 }
 
+const chartRequestIds = new WeakMap();
+
 async function loadChart(card, range) {
   const address = card.dataset.address || "";
   const svg = card.querySelector(".chart");
   const key = `${address}|${range}`;
+  // 快速切换时间范围时，较慢的旧请求不应覆盖新范围的图。
+  const requestId = (chartRequestIds.get(card) || 0) + 1;
+  chartRequestIds.set(card, requestId);
+  const isCurrent = () => chartRequestIds.get(card) === requestId;
+
   const cached = chartCache.get(key);
   if (cached && Date.now() - cached.at < CHART_CACHE_MS) {
     renderChart(card, cached.data);
@@ -535,9 +542,11 @@ async function loadChart(card, range) {
           : `历史接口返回 HTTP ${response.status}`,
       );
     }
+    if (!isCurrent()) return;
     chartCache.set(key, { at: Date.now(), data: payload });
     renderChart(card, payload);
   } catch (error) {
+    if (!isCurrent()) return;
     svg?.replaceChildren();
     svg?.classList.remove("is-loading");
     card.querySelector(".chart-summary").textContent = "";
