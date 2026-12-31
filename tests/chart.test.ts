@@ -38,7 +38,7 @@ function makeData(overrides: Partial<ChartSvgData> = {}): ChartSvgData {
 test("曲线 SVG 输出 720×340，包含标题、坐标与统计", () => {
   const svg = renderChartSvg(makeData(), { theme: "dark" });
   assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="720" height="340"/);
-  assert.equal(CHART_RENDER_VERSION, "1");
+  assert.match(CHART_RENDER_VERSION, /^[1-9]\d*$/);
   assert.ok(svg.includes("Xcon 服务器"));
   assert.ok(svg.includes("xcon.top · 最近 4 小时"));
   assert.ok(svg.includes("当前 9 · 峰值 12 · 平均 9 · 在线率 100%"));

@@ -14,7 +14,8 @@ import {
 } from "./card.ts";
 import type { HistoryPoint, HistoryRangeKey, HistorySummary } from "./history.ts";
 
-export const CHART_RENDER_VERSION = "1";
+// 渲染逻辑变更时必须 +1：同时失效 Cache API 图片缓存与 ETag。
+export const CHART_RENDER_VERSION = "2";
 
 export interface ChartSvgData {
   title: string;
