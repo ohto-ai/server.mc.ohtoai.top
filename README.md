@@ -424,7 +424,7 @@ Secrets：`SSO_CLIENT_SECRET`、`SSO_INTERNAL_SECRET`、`SSO_STATE_SECRET`（≥
 
 ### 人数曲线 SVG：`GET /api/v1/chart/java/{address}`
 
-![人数曲线 SVG](docs/chart-svg.png)
+![人数曲线 SVG（悬停显示人数）](docs/chart-tooltip.png)
 
 服务端渲染的 SVG 曲线图，可直接用于 `<img>`、Markdown 或论坛嵌入：
 
@@ -444,8 +444,9 @@ Secrets：`SSO_CLIENT_SECRET`、`SSO_INTERNAL_SECRET`、`SSO_STATE_SECRET`（≥
 
 - 尺寸 `720×340`，与卡片同一套直角配色；包含标题、地址与范围、容量、Y 轴人数刻度、时间刻度、峰值 / 平均 / 当前 / 在线率。
 - 未知人数的点会断开曲线；离线点画成 0（小尺寸范围时用红色数据点标出）。
-- **无 JS 悬停提示**：按时间列生成透明命中区，每个命中区里嵌一个原生 `<title>`（`HH:mm · N 人` / `（离线）` / `人数未知`）。24h 的 288 个点会合并成最多 90 列，鼠标停在任意一列都能看到该列最新样本。
-- 注意：浏览器只会在**内联 SVG** 或 `<object>` / `<iframe>` 嵌入时显示 `<title>` 提示；用 `<img src="...">` 引用的 SVG 是静态图片，不会出现悬停提示（浏览器限制，与是否用 JS 无关）。
+- **无 JS 悬停提示**：按时间列生成透明命中区，命中区里用 CSS `:hover` 显示一个 SVG 内部绘制的提示框（`HH:mm · N 人` / `（离线）` / `人数未知`），同时保留原生 `<title>` 作为无障碍文本。24h 的 288 个点会合并成最多 90 列，鼠标停在任意一列都能看到该列最新样本。
+- Chrome 出于安全设计**不会**在独立 SVG 文档（直接打开 URL）或 `<object>` 里显示原生 `<title>` 提示（[Chromium issue 41342701](https://issues.chromium.org/41342701)），因此提示框是画在 SVG 内部的，直接打开、`<object>` 嵌入、内联 SVG 都能看到；只有 `<img src="...">` 因为是静态图片无法交互。
+- 该接口的 CSP 针对 `/api/v1/chart/*` 单独放开 `style-src 'unsafe-inline'`（仅用于提示框样式，SVG 内没有脚本和用户可控标记）。
 - 只读取 D1 历史，不触发探测、不写 D1；渲染结果写入 Cache API（60 秒），带 `ETag`/`304` 与 `Cache-Control: public, max-age=60`。
 - 首页人数面板右上角的 `SVG` 按钮会按当前范围与主题复制这张图的链接；页面内嵌的曲线图也使用同样的列命中区，悬停可看人数。
 

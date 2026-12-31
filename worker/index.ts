@@ -90,7 +90,16 @@ app.use("/api/*", async (c, next) => {
   const headers = c.res.headers;
   applySecurityHeaders(headers);
   headers.set("X-Robots-Tag", "noindex, nofollow");
-  if (c.req.path.startsWith("/api/v1/")) {
+  if (c.req.path.startsWith("/api/v1/chart/")) {
+    // 曲线 SVG 需要内联 <style> 实现无 JS 的悬停提示；SVG 内没有任何脚本或用户可控标记。
+    headers.set(
+      "Content-Security-Policy",
+      "default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'",
+    );
+    headers.set("Access-Control-Allow-Origin", "*");
+    headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+    if (!headers.has("Cache-Control")) headers.set("Cache-Control", "no-store");
+  } else if (c.req.path.startsWith("/api/v1/")) {
     // 公开 API / 状态图允许跨站引用，缓存头由各路由自行设置。
     headers.set("Access-Control-Allow-Origin", "*");
     headers.set("Cross-Origin-Resource-Policy", "cross-origin");

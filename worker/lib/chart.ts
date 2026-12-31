@@ -15,7 +15,7 @@ import {
 import type { HistoryPoint, HistoryRangeKey, HistorySummary } from "./history.ts";
 
 // 渲染逻辑变更时必须 +1：同时失效 Cache API 图片缓存与 ETag。
-export const CHART_RENDER_VERSION = "2";
+export const CHART_RENDER_VERSION = "3";
 
 export interface ChartSvgData {
   title: string;
@@ -64,6 +64,14 @@ function niceMax(value: number): number {
   const n = value / pow;
   const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10;
   return Math.max(5, step * pow);
+}
+
+function tipWidth(label: string): number {
+  let units = 0;
+  for (const char of label) {
+    units += /[\u2e80-\u9fff\uff00-\uffef]/.test(char) ? 2 : 1;
+  }
+  return units * 6.2 + 16;
 }
 
 function statsText(summary: HistorySummary): string {
@@ -177,9 +185,21 @@ export function renderChartSvg(data: ChartSvgData, options: ChartSvgOptions): st
         point.players === null
           ? `${clock(point.t)} · 人数未知`
           : `${clock(point.t)} · ${point.players} 人${point.online ? "" : "（离线）"}`;
-      const x = (PAD_L + column * bandWidth).toFixed(1);
+      const x = PAD_L + column * bandWidth;
+      const px = xOf(point.t);
+      const py = yOf(point.players ?? 0);
+
+      // Chrome 不会在独立 SVG 文档里显示原生 <title>，所以同时画一个 CSS :hover 提示框；
+      // 内联/object 场景下 <title> 仍可作为后备与无障碍文本。
+      const width = tipWidth(label);
+      const boxX = Math.min(Math.max(PAD_L, px - width / 2), WIDTH - PAD_R - width);
+      const boxY = py - 30 >= PLOT_TOP - 6 ? py - 30 : py + 12;
       hits.push(
-        `<rect x="${x}" y="${PLOT_TOP - 6}" width="${bandWidth.toFixed(1)}" height="${plotH + 12}" fill="transparent" pointer-events="all"><title>${escapeXml(label)}</title></rect>`,
+        `<g class="hit"><rect class="hit-area" x="${x.toFixed(1)}" y="${PLOT_TOP - 6}" width="${bandWidth.toFixed(1)}" height="${plotH + 12}" fill="transparent" pointer-events="all"><title>${escapeXml(label)}</title></rect>` +
+          `<g class="tip" transform="translate(${boxX.toFixed(1)},${boxY.toFixed(1)})">` +
+          `<rect width="${width.toFixed(1)}" height="20" fill="${p.panelBg}" stroke="${p.border}" stroke-opacity="${p.borderOpacity}"/>` +
+          `<text x="8" y="14" font-family="${FONT_MONO}" font-size="11" fill="${p.panelText}">${escapeXml(label)}</text>` +
+          `</g></g>`,
       );
     }
   }
@@ -203,6 +223,11 @@ export function renderChartSvg(data: ChartSvgData, options: ChartSvgOptions): st
     <clipPath id="chart-title-clip"><rect x="${PAD_L - 18}" y="26" width="600" height="34"/></clipPath>
     <clipPath id="chart-subtitle-clip"><rect x="${PAD_L - 18}" y="60" width="660" height="22"/></clipPath>
   </defs>
+  <style>
+    .chart-hits .hit-area { fill: transparent; pointer-events: all; }
+    .chart-hits .tip { opacity: 0; pointer-events: none; transition: opacity 80ms linear; }
+    .chart-hits .hit:hover .tip { opacity: 1; }
+  </style>
   <rect width="${WIDTH}" height="${HEIGHT}" fill="url(#chart-bg)"/>
   <rect width="${WIDTH}" height="${HEIGHT}" fill="url(#chart-grid)"/>
   <rect x="0.5" y="0.5" width="${WIDTH - 1}" height="${HEIGHT - 1}" fill="none" stroke="${p.border}" stroke-opacity="${p.borderOpacity}"/>

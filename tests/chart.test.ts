@@ -51,7 +51,7 @@ test("曲线 SVG 输出 720×340，包含标题、坐标与统计", () => {
   assert.ok(!svg.includes("rx="), "保持直角风格");
 });
 
-test("每个数据点都有无 JS 悬停提示（<title> 嵌在命中区里）", () => {
+test("每个数据点都有无 JS 悬停提示（CSS 提示框 + 原生 title）", () => {
   const svg = renderChartSvg(makeData(), { theme: "dark" });
   const hits = (svg.match(/pointer-events="all"/g) || []).length;
   assert.ok(hits >= 2, `命中区数量 ${hits}`);
@@ -62,6 +62,11 @@ test("每个数据点都有无 JS 悬停提示（<title> 嵌在命中区里）",
     /<rect[^>]*pointer-events="all"[^>]*><title>[^<]*· [0-9]+ 人<\/title><\/rect>/,
   );
   assert.match(svg, /<g class="chart-hits">/);
+  // Chrome 不显示独立 SVG 的原生 title，所以必须有 CSS 提示框
+  assert.match(svg, /<style>[\s\S]*\.hit:hover \.tip \{ opacity: 1; \}[\s\S]*<\/style>/);
+  assert.equal((svg.match(/<g class="hit">/g) || []).length, hits);
+  assert.equal((svg.match(/<g class="tip"/g) || []).length, hits);
+  assert.match(svg, /<g class="tip"[^>]*><rect[^>]*\/><text[^>]*>[^<]*人[^<]*<\/text><\/g>/);
 
   // 24h 密集数据按列合并到最多 90 个命中区，仍可悬停
   const points = Array.from({ length: 288 }, (_, index) =>
