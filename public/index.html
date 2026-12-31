@@ -346,11 +346,14 @@
         <div class="chart-panel" hidden>
           <div class="chart-head">
             <span class="chart-title">在线人数</span>
-            <div class="range-tabs" role="group" aria-label="时间范围">
-              <button type="button" class="range-tab" data-range="1h" aria-pressed="false">1h</button>
-              <button type="button" class="range-tab" data-range="2h" aria-pressed="false">2h</button>
-              <button type="button" class="range-tab" data-range="4h" aria-pressed="false">4h</button>
-              <button type="button" class="range-tab is-active" data-range="24h" aria-pressed="true">24h</button>
+            <div class="chart-head-actions">
+              <div class="range-tabs" role="group" aria-label="时间范围">
+                <button type="button" class="range-tab" data-range="1h" aria-pressed="false">1h</button>
+                <button type="button" class="range-tab" data-range="2h" aria-pressed="false">2h</button>
+                <button type="button" class="range-tab" data-range="4h" aria-pressed="false">4h</button>
+                <button type="button" class="range-tab is-active" data-range="24h" aria-pressed="true">24h</button>
+              </div>
+              <button type="button" class="chart-svg-copy" title="复制当前范围的人数曲线 SVG 链接" aria-label="复制当前范围的人数曲线 SVG 链接">SVG</button>
             </div>
           </div>
           <div class="chart-canvas">

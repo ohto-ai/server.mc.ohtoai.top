@@ -161,6 +161,13 @@ async function main() {
     assert.equal((await res.json()).range, range);
   }
 
+  response = await request("/api/v1/chart/java/xcon.top?range=24h");
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") || "", /^image\/svg\+xml/);
+  const chartSvg = await response.text();
+  assert.match(chartSvg, /^<svg /);
+  assert.ok(chartSvg.includes("xcon.top"));
+
   console.log(`Smoke OK: ${BASE}`);
   console.log(
     `  在线 ${status.summary.online}/${status.summary.total} · 玩家 ${status.summary.playersOnline}/${status.summary.playersMax} · 平均延迟 ${

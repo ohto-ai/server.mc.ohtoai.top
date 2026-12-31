@@ -46,7 +46,7 @@ export interface CardOptions {
   showIcon: boolean;
 }
 
-interface Palette {
+export interface Palette {
   bgTop: string;
   bgBottom: string;
   border: string;
@@ -69,7 +69,7 @@ interface Palette {
   barEmptyOpacity: number;
 }
 
-const PALETTES: Record<CardTheme, Palette> = {
+export const PALETTES: Record<CardTheme, Palette> = {
   dark: {
     bgTop: "#132018",
     bgBottom: "#0f1711",
@@ -116,9 +116,9 @@ const PALETTES: Record<CardTheme, Palette> = {
   },
 };
 
-const FONT_SANS =
+export const FONT_SANS =
   "Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif";
-const FONT_MONO =
+export const FONT_MONO =
   "'JetBrains Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace";
 const HISTORY_BARS = 48;
 
@@ -137,7 +137,7 @@ const TIME_FORMAT = new Intl.DateTimeFormat("zh-CN", {
   hourCycle: "h23",
 });
 
-function escapeXml(value: string): string {
+export function escapeXml(value: string): string {
   return String(value).replace(/[&<>"']/g, (char) => {
     switch (char) {
       case "&":
@@ -188,7 +188,7 @@ function cleanSingleLine(value: string): string {
     .trim();
 }
 
-function truncateUnits(value: string, maxUnits: number): string {
+export function truncateUnits(value: string, maxUnits: number): string {
   const clean = cleanSingleLine(value);
   if (maxUnits <= 0) return "";
   if (displayUnits(clean) <= maxUnits) return clean;

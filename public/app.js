@@ -998,6 +998,24 @@ function bindEvents() {
     if (rangeTab) {
       const card = rangeTab.closest(".server-card");
       if (card) handleRangeTab(card, rangeTab);
+      return;
+    }
+
+    const chartSvgButton = event.target.closest(".chart-svg-copy");
+    if (chartSvgButton) {
+      const card = chartSvgButton.closest(".server-card");
+      const address = card?.dataset.address || "";
+      if (!address) return;
+      const range =
+        card.querySelector(".range-tab.is-active")?.dataset.range || "24h";
+      const theme =
+        document.documentElement.dataset.theme === "light" ? "light" : "dark";
+      const url = `${window.location.origin}/api/v1/chart/java/${encodeURIComponent(address)}?range=${range}&theme=${theme}`;
+      const copied = await copyText(url);
+      showToast(
+        copied ? `已复制 ${range} 人数曲线 SVG 链接` : "复制失败，请手动复制",
+        copied ? "info" : "error",
+      );
     }
   });
 }

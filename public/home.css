@@ -699,12 +699,19 @@ html[data-theme="light"] .grad-text {
   font-weight: 650;
 }
 
+.chart-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .range-tabs {
   display: inline-flex;
   gap: 4px;
 }
 
-.range-tab {
+.range-tab,
+.chart-svg-copy {
   padding: 1px 7px;
   border: 1px solid var(--border);
   background: transparent;
@@ -716,7 +723,8 @@ html[data-theme="light"] .grad-text {
   transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
 }
 
-.range-tab:hover {
+.range-tab:hover,
+.chart-svg-copy:hover {
   border-color: var(--accent-border);
   color: var(--accent-strong);
 }
@@ -725,6 +733,11 @@ html[data-theme="light"] .grad-text {
   border-color: var(--accent-border);
   background: var(--accent-soft);
   color: var(--accent-strong);
+}
+
+.chart-svg-copy {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
 }
 
 .chart-canvas {

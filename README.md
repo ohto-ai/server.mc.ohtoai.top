@@ -15,7 +15,7 @@
 - **状态页**：在线 / 离线 / 待检测状态、玩家数进度条、版本、延迟、MOTD、在线玩家样本、最近 48 次心跳条、在线率、服务器图标（只接受真正的 PNG data URI）与总体概览；采用与 `dash.ohtoai.top` 相同的按需刷新模式（页面加载时读取一次、不自动轮询，手动刷新需 SSO 登录），明暗主题，移动端适配。
 - **ohtoai SSO 管理后台**：`/admin` 登录、按 `server:admin:access` 权限放行；支持添加 / 编辑 / 删除服务器、设置域名与端口、备注、排序、是否公开展示；支持单台检测与全部检测。名称可留空，点击「读取服务器信息」会从 MOTD 第一行建议名称并预览图标、版本、玩家与 MOTD。
 - **公开 API v1**：`/api/v1/status/java/{address}` 返回 JSON 状态，`/api/v1/card/java/{address}` 返回与主页卡片一致的 SVG 状态图，`/api/v1/history/java/{address}` 返回在线人数历史；只允许查询后台已添加且公开展示的服务器（未收录/隐藏统一 404，不触发探测），`CORS *`，支持 `theme` / `layout` / `title` / `history` / `range` / `icon` 等参数，带 `ETag` / `304` 与快照/渲染结果缓存，不写 D1。
-- **在线人数曲线**：每张服务器卡片可展开「人数」面板，按 1h / 2h / 4h / 24h 切换，内联 SVG 折线图展示在线人数、峰值 / 平均 / 当前人数与在线率；历史由 Cron 每 5 分钟记录一次，按需加载并缓存 90 秒。
+- **在线人数曲线**：每张服务器卡片可展开「人数」面板，按 1h / 2h / 4h / 24h 切换，内联 SVG 折线图展示在线人数、峰值 / 平均 / 当前人数与在线率；历史由 Cron 每 5 分钟记录一次，按需加载并缓存 90 秒。同一份曲线也可通过 `/api/v1/chart/java/{address}` 获得服务端渲染的 SVG 图片，直接嵌入网页或 Markdown。
 - **定时检测与历史**：Cron Trigger 每 5 分钟检测所有服务器；每次结果写入 D1 并追加历史样本（每台最多 288 条）。公开接口只在状态缺失或超过 15 分钟未更新时自动补测，正常情况下直接复用 Cron 维护的最新快照，访客访问不会反复触发检测。
 - **安全默认值**：管理会话 Cookie 为 HMAC 签名、HttpOnly、SameSite=Lax、HTTPS 下自动 Secure；OAuth 2.1 + PKCE + state Cookie；同源 CSRF 检查；实时权限校验；严格 CSP；D1 全部使用预编译语句。
 
@@ -173,7 +173,7 @@ npm run e2e:sso
 
 | 命令 | 说明 |
 | --- | --- |
-| `npm test` | 58 个单元测试：VarInt / 封包 / status / favicon、MOTD、SRV、mcsrvstat 解析、SVG 状态图、人数历史窗口、名称建议、输入校验、签名与 CSRF |
+| `npm test` | 63 个单元测试：VarInt / 封包 / status / favicon、MOTD、SRV、mcsrvstat 解析、SVG 状态图 / 人数曲线、人数历史窗口、名称建议、输入校验、签名与 CSRF |
 | `npm run typecheck` | `tsc --noEmit` 类型检查 |
 | `npm run smoke` | 只读冒烟测试，默认请求 `http://127.0.0.1:8788`；可设 `SMOKE_BASE_URL=https://server.mc.ohtoai.top` 检查线上 |
 | `npm run e2e:sso` | 需要本地 dev 以模拟 SSO 配置运行，见上节 |
@@ -420,6 +420,32 @@ Secrets：`SSO_CLIENT_SECRET`、`SSO_INTERNAL_SECRET`、`SSO_STATE_SECRET`（≥
 - 数据由 Cron 每 5 分钟写入一条：`1h` 最多 12 个点、`2h` 24 个、`4h` 48 个、`24h` 288 个。
 - 只读取 D1 中已收录且公开展示服务器的历史，不触发实时探测、不写 D1；`Cache-Control: public, max-age=60` + `ETag`/`304`。
 - 首页卡片的「人数」面板调用同一接口（按需加载，前端缓存 90 秒），未收录 / 隐藏返回 404 `SERVER_NOT_TRACKED`。
+- 响应里的 `images.chart` 指向同一时间的服务端 SVG 曲线图（见下）。
+
+### 人数曲线 SVG：`GET /api/v1/chart/java/{address}`
+
+![人数曲线 SVG](docs/chart-svg.png)
+
+服务端渲染的 SVG 曲线图，可直接用于 `<img>`、Markdown 或论坛嵌入：
+
+```text
+/api/v1/chart/java/xcon.top
+/api/v1/chart/java/xcon.top?range=1h
+/api/v1/chart/java/xcon.top?range=4h&theme=light
+/api/v1/chart/java/xcon.top?range=24h&title=Xcon
+```
+
+| 参数 | 默认 | 说明 |
+| --- | --- | --- |
+| `range` | `24h` | `1h` / `2h` / `4h` / `24h`；非法值返回 400 |
+| `theme` | `dark` | `dark` / `light` |
+| `title` | 后台名称或地址 | 自定义标题，最长 40 字符（XML 转义） |
+| `format` | `svg` | 当前仅支持 `svg` |
+
+- 尺寸 `720×340`，与卡片同一套直角配色；包含标题、地址与范围、容量、Y 轴人数刻度、时间刻度、峰值 / 平均 / 当前 / 在线率。
+- 未知人数的点会断开曲线；离线点画成 0（小尺寸范围时用红色数据点标出）。
+- 只读取 D1 历史，不触发探测、不写 D1；渲染结果写入 Cache API（60 秒），带 `ETag`/`304` 与 `Cache-Control: public, max-age=60`。
+- 首页人数面板右上角的 `SVG` 按钮会按当前范围与主题复制这张图的链接。
 
 ## 接口
 
@@ -431,6 +457,7 @@ Secrets：`SSO_CLIENT_SECRET`、`SSO_INTERNAL_SECRET`、`SSO_STATE_SECRET`（≥
 | `GET` | `/api/v1/status/java/{address}` | 公开 | JSON 状态（仅后台已收录且公开展示的服务器） |
 | `GET` | `/api/v1/card/java/{address}` | 公开 | SVG 状态图（仅后台已收录且公开展示的服务器） |
 | `GET` | `/api/v1/history/java/{address}` | 公开 | 在线人数历史（`range=1h\|2h\|4h\|24h`，仅后台已收录且公开展示的服务器） |
+| `GET` | `/api/v1/chart/java/{address}` | 公开 | 服务端渲染的人数曲线 SVG（`range` / `theme` / `title`，仅后台已收录且公开展示的服务器） |
 | `GET` | `/api/admin/sso/session` | 公开 | 返回 SSO 配置、登录与授权状态 |
 | `GET` | `/api/admin/sso/login?return_to=/admin` | 公开 | 发起 SSO 登录（state + PKCE） |
 | `GET` | `/api/admin/sso/callback` | 公开 | OAuth 回调，校验后签发 `server_admin` Cookie |

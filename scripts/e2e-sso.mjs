@@ -443,6 +443,30 @@ async function main() {
   assert.equal(response.status, 404);
   assert.equal((await json(response)).code, "SERVER_NOT_TRACKED");
 
+  // 服务端渲染的人数曲线 SVG
+  response = await workerRequest("/api/v1/chart/java/xcon.top?range=4h&theme=dark");
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") || "", /^image\/svg\+xml/);
+  assert.equal(response.headers.get("access-control-allow-origin"), "*");
+  const chartEtag = response.headers.get("etag");
+  assert.ok(chartEtag);
+  const chartSvg = await response.text();
+  assert.match(chartSvg, /^<svg /);
+  assert.ok(chartSvg.includes("最近 4 小时"));
+  assert.ok(chartSvg.includes("server.mc.ohtoai.top"));
+
+  response = await workerRequest("/api/v1/chart/java/xcon.top?range=4h&theme=dark", {
+    headers: { "if-none-match": chartEtag },
+  });
+  assert.equal(response.status, 304);
+
+  response = await workerRequest("/api/v1/chart/java/xcon.top?range=3h");
+  assert.equal(response.status, 400);
+
+  response = await workerRequest("/api/v1/chart/java/example.com");
+  assert.equal(response.status, 404);
+  assert.equal((await json(response)).code, "SERVER_NOT_TRACKED");
+
   // 4. 列表与新增（带同源 Origin，用于验证本地 DEV_MODE 下的 CSRF 判定）
   response = await workerRequest("/api/admin/servers", { jar });
   assert.equal(response.status, 200);

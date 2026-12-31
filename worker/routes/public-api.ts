@@ -21,6 +21,7 @@ import {
   type CardLayout,
   type CardTheme,
 } from "../lib/card.ts";
+import { CHART_RENDER_VERSION, renderChartSvg } from "../lib/chart.ts";
 import { sha256Hex } from "../lib/crypto.ts";
 import {
   HISTORY_RANGE_KEYS,
@@ -562,6 +563,7 @@ function buildStatusJson(
     images: {
       card: `${base}?theme=dark`,
       compact: `${base}?layout=compact&theme=dark`,
+      chart: `${origin}/api/v1/chart/java/${encodeURIComponent(snapshot.address)}?range=24h&theme=dark`,
     },
     error: snapshot.online ? null : snapshot.error || "服务器离线或无法连接",
   };
@@ -789,8 +791,106 @@ routes.on(["GET", "HEAD"], "/history/java/:address", wrap(async (c) => {
     to: new Date(window.to).toISOString(),
     points: window.points,
     summary: window.summary,
+    images: {
+      chart: `${new URL(c.req.url).origin}/api/v1/chart/java/${encodeURIComponent(address)}?range=${range}&theme=dark`,
+    },
   };
   return new Response(JSON.stringify(body), { status: 200, headers });
+}));
+
+/**
+ * 在线人数曲线图：GET /api/v1/chart/java/{address}?range=1h|2h|4h|24h&theme=dark|light
+ *
+ * 服务端渲染 SVG，与卡片同一套直角风格；只读取 D1 历史，不触发探测、不写 D1。
+ * 渲染结果写入 Cache API（60 秒）并带 ETag，可用于 <img> / Markdown 直接嵌入。
+ */
+routes.on(["GET", "HEAD"], "/chart/java/:address", wrap(async (c) => {
+  const input = parseAddress(c);
+  const range = parseHistoryRange(c.req.query("range"));
+  if (range === null) {
+    throw new ApiError(
+      400,
+      `range 只能是 ${HISTORY_RANGE_KEYS.join(" / ")}`,
+      "INVALID_PARAMETER",
+    );
+  }
+  const theme = parseThemeParam(c.req.query("theme"));
+  parseFormatParam(c.req.query("format"));
+  const titleParam = parseTitleParam(c.req.query("title"));
+
+  const record = await getVisibleServerHistory(c.env, input.host, input.port);
+  if (!record) {
+    throw new ApiError(404, NOT_TRACKED_MESSAGE, "SERVER_NOT_TRACKED");
+  }
+
+  const now = Date.now();
+  const window = buildHistoryWindow(record.history, range, now);
+  const address = apiAddress(record.host, record.port);
+  const title = titleParam || record.name || address;
+  const lastSample = window.points.length > 0 ? window.points[window.points.length - 1].t : 0;
+
+  const digest = await sha256Hex(
+    [
+      "chart",
+      CHART_RENDER_VERSION,
+      theme,
+      range,
+      title,
+      address,
+      lastSample,
+      window.points.length,
+    ].join("|"),
+  );
+  const etag = `"g${CHART_RENDER_VERSION}-${digest.slice(0, 16)}"`;
+
+  const origin = new URL(c.req.url).origin;
+  const titleHash = (await sha256Hex(title)).slice(0, 12);
+  const imageKey = `${origin}/__cache/v1/chart/v${CHART_RENDER_VERSION}/${theme}/${range}/t${titleHash}/${encodeURIComponent(record.host)}/${record.port ?? "auto"}/${lastSample}/${window.points.length}`;
+
+  const cachedImage = await cacheGet(imageKey);
+  if (cachedImage) {
+    const headers = new Headers(cachedImage.headers);
+    headers.set("ETag", etag);
+    headers.set("Cache-Control", "public, max-age=60");
+    headers.set("X-Cache", "HIT");
+    if (etagMatches(c.req.header("if-none-match"), etag)) {
+      return new Response(null, { status: 304, headers });
+    }
+    if (c.req.method === "HEAD") {
+      return new Response(null, { status: 200, headers });
+    }
+    return new Response(cachedImage.body, { status: 200, headers });
+  }
+
+  const headers = new Headers({
+    "Content-Type": "image/svg+xml; charset=utf-8",
+    ETag: etag,
+    "Cache-Control": "public, max-age=60",
+    "X-Cache": "MISS",
+  });
+  if (etagMatches(c.req.header("if-none-match"), etag)) {
+    return new Response(null, { status: 304, headers });
+  }
+  if (c.req.method === "HEAD") {
+    return new Response(null, { status: 200, headers });
+  }
+
+  const svg = renderChartSvg(
+    {
+      title,
+      address,
+      range,
+      from: window.from,
+      to: window.to,
+      points: window.points,
+      summary: window.summary,
+      playersMax: record.playersMax,
+    },
+    { theme },
+  );
+  const response = new Response(svg, { status: 200, headers });
+  await cachePut(imageKey, response.clone());
+  return response;
 }));
 
 export default routes;
